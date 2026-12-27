@@ -4,7 +4,7 @@ API e regras de negócio da plataforma. Produto da AuronForge para gestão de bo
 
 ## Estado atual
 
-Repositório privado iniciado do zero. Esta entrega contém apenas a base documental e as configurações de versionamento. A aplicação, a stack, os comandos de execução e os pipelines serão definidos e implementados em etapas posteriores.
+Primeira base executável de persistência: duas migrações SQL para 23 tabelas, testes de integridade e workflow de schema. Stack aprovada: Node.js/Fastify e MariaDB. Endpoints e aplicação ainda não estão implementados.
 
 ## Responsabilidades previstas
 
@@ -13,7 +13,7 @@ Repositório privado iniciado do zero. Esta entrega contém apenas a base docume
 - Concentrar regras de bolões, participações e confirmação manual de pagamentos.
 - Gerenciar persistência, migrações e testes do backend.
 
-As responsabilidades acima orientam a separação dos projetos; não representam funcionalidades já implementadas nem uma baseline funcional aprovada.
+As responsabilidades orientam a separação dos projetos. A implementação desta entrega está delimitada abaixo; o [discovery](https://github.com/AuronForge/turma-bolao-discovery/pull/13) e os contratos técnicos continuam em revisão.
 
 ## Repositórios da solução
 
@@ -32,7 +32,7 @@ cd turma-bolao-backend
 git switch develop
 ```
 
-Ainda não há aplicação executável, dependências, testes automatizados ou deploy configurados. A escolha das tecnologias e da hospedagem faz parte da próxima etapa.
+Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em banco local, executar os 18 casos SQL e entender a reversão. A conta da aplicação não executa DDL. Ainda não há endpoints ou deploy da aplicação.
 
 ## Branches
 

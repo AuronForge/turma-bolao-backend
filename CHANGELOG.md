@@ -4,6 +4,8 @@
 
 ### Adicionado
 
+- TB-EN-001: migrações iniciais de acesso/domínio, testes SQL e CI de schema.
+
 - Inicialização do repositório Turma Bolão do zero.
 - README com responsabilidades e referências aos quatro projetos.
 - Configurações básicas de Git e editor.

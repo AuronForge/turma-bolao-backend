@@ -1,0 +1,62 @@
+# Migrações iniciais — TB-EN-001
+
+As duas migrações criam as sete tabelas de acesso e as 16 tabelas do domínio propostas no [discovery em revisão](https://github.com/AuronForge/turma-bolao-discovery/pull/13). Esta entrega implementa a estrutura do banco; endpoints, sessões em runtime, rateio e transações de negócio ainda serão implementados no backend.
+
+## Ferramenta e aplicação local
+
+Ferramenta fixada: dbmate 2.37.0, com migrações SQL versionadas em `db/migrations`. MariaDB local: imagem 11.4.14. O executor de migrações usa conta própria com DDL; a futura aplicação recebe somente SELECT, INSERT, UPDATE e DELETE.
+
+Com os dois repositórios lado a lado e a infraestrutura configurada:
+
+```bash
+cd ../turma-bolao-infra
+python scripts/local.py init
+python scripts/local.py up
+python scripts/local.py migrate
+python scripts/local.py test-db
+```
+
+O banco persiste em volume local. As migrações não são executadas automaticamente ao subir serviços. Uma segunda aplicação com dbmate não reaplica versões já registradas. A ferramenta mantém sua tabela `schema_migrations` além das 23 tabelas da aplicação.
+
+Sem Compose, também é possível executar o dbmate instalado apontando DATABASE_URL para um banco de teste preparado:
+
+```bash
+dbmate --migrations-dir db/migrations --no-dump-schema up --strict
+```
+
+Não incluir DATABASE_URL real no comando versionado ou em logs. Usar configuração local protegida ou o ambiente do processo.
+
+## Restrições incluídas
+
+- E-mail normalizado único para organizador e por bolão para participante.
+- FKs compostas de mesmo bolão para comprovantes, jogos, snapshots e rateio.
+- Reserva única de combinação por participante/bolão, independente da permanência dos jogos antigos.
+- Chave idempotente única por bolão, ligada ao mesmo comprovante.
+- Limite de jogos, sequência das datas publicadas e composição vigente coerente com a conferência.
+- Prazos absolutos dos links/sessões, estados válidos e motivo obrigatório no cancelamento.
+- Uma apuração CURRENT por bolão, parcelas vinculadas a membros da composição e classificação restrita a jogos incluídos.
+
+O backend ainda precisa validar modalidade/dezenas, normalizar contatos, aplicar autenticação/propriedade, preservar imutabilidade dos snapshots, controlar concorrência e gravar mudança/histórico atomicamente. O DDL não substitui esses serviços nem calcula o rateio.
+
+## Reversão e falhas
+
+As seções down removem tabelas e dados. Usá-las somente em bancos descartáveis de desenvolvimento/teste. Em ambiente publicado, reversão exige o procedimento de migração/recuperação, backup e decisão manual já aprovados.
+
+DDL do MariaDB tem commits implícitos: `transaction:false` está explícito e uma falha de migração pode deixar estrutura parcial. Não editar uma migração já aplicada. Corrigir com nova versão e procedimento revisado; em banco local descartável, o reset explícito dos volumes permite começar do zero. Não executar migradores simultâneos no mesmo banco. O comando local mantém um lock no checkout; publicações futuras precisam serialização no pipeline.
+
+Não desabilitar foreign_key_checks para ocultar erros de ordem. Os ponteiros circulares são adicionados depois das tabelas e removidos antes da reversão.
+
+## Testes de SQL
+
+`db/tests/test_schema.py` usa Python padrão e um cliente MariaDB. Ele cria banco aleatório com prefixo `tb_schema_test_`, aplica as migrações, usa fixtures sintéticas, confere 18 casos e reverte/remove apenas esse banco.
+
+Por padrão utiliza `mariadb --batch --skip-column-names`; conexão/credenciais podem ser configuradas pelo ambiente do cliente. Para outro executor, MARIADB_TEST_COMMAND_JSON recebe uma lista JSON de argumentos, sem shell. A infraestrutura monta essa lista automaticamente para o cliente dentro do contêiner.
+
+Os casos exercitam integridade, escopo, reservas, versões, expiração, rollback e reversão do DDL. Não são testes HTTP, autenticação ou concorrência da aplicação. Fixtures não geram contas utilizáveis nem dados reais.
+
+O workflow Schema executa os testes na imagem MariaDB 11.4.14 e verifica dbmate aplicar/repetir/reverter/reaplicar. É o primeiro check executável do backend; ainda faltam os demais gates de código previstos no discovery.
+
+## Referências
+
+- [dbmate 2.37.0](https://github.com/amacneil/dbmate/tree/v2.37.0)
+- [MariaDB — commits implícitos](https://mariadb.com/docs/server/reference/sql-statements/transactions/sql-statements-that-cause-an-implicit-commit)

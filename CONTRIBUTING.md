@@ -6,13 +6,14 @@
 2. Crie uma branch `feature/<id-da-historia>-<descricao>`, usando o identificador e o nome da história correspondente.
 3. Faça commits pequenos e claros; utilize prefixos como `feat:`, `fix:`, `docs:`, `test:` e `chore:`.
 4. Abra um pull request para `develop`, relacionando a história e descrevendo a mudança e sua validação.
-5. Use `release/<versao>` para preparar entregas e promover para `main`. Correções feitas em `main` devem voltar para `develop`.
+5. Use `release/<versao>` para preparar entregas e promover para `main`. Hotfix parte de `main`, com PR para `main` e PR para `develop`.
+6. Integre todos os PRs por merge commit. Atualize PR existente do mesmo trabalho antes de abrir outro.
 
 `main` é a branch padrão. A base inicial existe em `main` e `develop`. Proteções, revisões obrigatórias e checks ainda não foram configurados; o fluxo descrito é uma orientação de trabalho.
 
 ## Validação
 
-Documente o que foi verificado e os resultados. Nesta etapa não há scripts de build, lint ou testes. Esses comandos e seus critérios serão adicionados com a implementação da stack de cada projeto.
+Documente comandos e resultados. Para schema, siga [docs/migrations.md](docs/migrations.md) e execute `python db/tests/test_schema.py` com cliente/banco descartável configurado, ou `python scripts/local.py test-db` no infra. O workflow Schema valida a imagem de banco selecionada; os demais gates de código serão adicionados com a aplicação.
 
 Mudanças funcionais devem incluir validação compatível com seus riscos. Testes e cenários E2E devem utilizar dados sintéticos e ambientes de desenvolvimento ou teste.
 

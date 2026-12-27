@@ -1,0 +1,42 @@
+name: Schema
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11.4.14
+        env:
+          MARIADB_ROOT_PASSWORD: ci-schema-synthetic
+          MARIADB_ROOT_HOST: "%"
+        ports: ["127.0.0.1:3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      MYSQL_PWD: ci-schema-synthetic
+      MARIADB_TEST_COMMAND_JSON: '["mariadb","--host=127.0.0.1","--port=3306","--user=root","--batch","--skip-column-names"]'
+      DATABASE_URL: mysql://root:ci-schema-synthetic@127.0.0.1:3306/turmabolao_migration_ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install SQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client
+      - name: SQL integrity and reverse migrations
+        run: python3 db/tests/test_schema.py
+      - name: dbmate apply, repeat, reverse and reapply
+        run: |
+          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema up --strict
+          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema up --strict
+          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema rollback
+          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema rollback
+          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema up --strict
