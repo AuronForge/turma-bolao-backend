@@ -4,7 +4,7 @@ API e regras de negócio da plataforma. Produto da AuronForge para gestão de bo
 
 ## Estado atual
 
-Primeira base executável de persistência: duas migrações SQL para 23 tabelas, testes de integridade e workflow de schema. Stack aprovada: Node.js/Fastify e MariaDB. Endpoints e aplicação ainda não estão implementados.
+Primeira base executável de persistência: duas migrações SQL para 23 tabelas, testes de integridade e workflow de schema. Stack aprovada: Node.js/Fastify e MariaDB. Cadastro e ativação do organizador estão implementados em Fastify, com limites, entrega SMTP e testes transacionais. Veja [Cadastro e ativação](docs/registration.md).
 
 ## Responsabilidades previstas
 
@@ -32,7 +32,7 @@ cd turma-bolao-backend
 git switch develop
 ```
 
-Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em banco local, executar os 18 casos SQL e entender a reversão. A conta da aplicação não executa DDL. Ainda não há endpoints ou deploy da aplicação.
+Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em banco local, executar os 18 casos SQL e entender a reversão. A conta da aplicação não executa DDL. O cadastro/ativação está disponível; login, gestão de bolões e publicação permanecem nas próximas histórias.
 
 ## Branches
 
