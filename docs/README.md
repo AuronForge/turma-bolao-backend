@@ -7,11 +7,10 @@
 - Visibilidade privada para os quatro repositórios.
 - `main` como branch padrão e `develop` para integração.
 
-## Próximas definições
+## Persistência inicial
 
-- Escopo do MVP e critérios de aceite das jornadas.
-- Arquitetura, tecnologias, persistência e contratos de API.
-- Estratégia de ambientes, hospedagem e implantação.
-- Estratégia de testes, qualidade e integração contínua.
+- [Migrações e testes de SQL](migrations.md).
+- Duas versões de schema, 23 tabelas da aplicação e testes sintéticos de integridade.
+- Contratos e modelos: [discovery em revisão](https://github.com/AuronForge/turma-bolao-discovery/pull/13).
 
-Registre as decisões técnicas conforme forem aprovadas. Os projetos ainda não têm aplicação executável nem infraestrutura provisionada.
+A estrutura do banco não representa endpoints ou regras de negócio em runtime implementados.
