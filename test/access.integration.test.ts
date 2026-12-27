@@ -120,4 +120,16 @@ suite('access transactions on MariaDB',()=>{
     const e=await active();failMail=true;await send('password-reset-requests',{email:e});await vi.waitFor(async()=>{const rows=await query("SELECT state FROM $DB.email_delivery_attempts d JOIN $DB.account_action_links l ON l.id=d.action_link_id WHERE l.purpose='PASSWORD_RESET' AND d.state='FAILED'");expect(rows.length).toBeGreaterThan(0);});
     await enter(e);now=new Date(now.getTime()+60000);failMail=false;const token=await link(e);expect((await reset(token)).statusCode).toBe(204);
   });
+  it('rejects a previously verified credential snapshot after a concurrent password/version change',async()=>{
+    const e=await active(),repository=new MysqlAccessRepository(pool),snapshot=await repository.credentials(e);
+    await query("UPDATE $DB.organizer_accounts SET password_hash='stored:Changed1!',credentials_version=credentials_version+1 WHERE email_normalized=?",[e]);
+    await expect(repository.login({email:e,snapshot,verified:true,now,requestId:'race',addressKey:Buffer.alloc(32,2),tokenDigest:Buffer.alloc(32,1),csrfToken:'x'.repeat(43)})).rejects.toMatchObject({status:401});
+    expect((await query('SELECT s.id FROM $DB.organizer_sessions s JOIN $DB.organizer_accounts a ON a.id=s.organizer_id WHERE a.email_normalized=?',[e]))).toHaveLength(0);
+  });
+  it('serializes reset against activity so a revoked session cannot be resurrected',async()=>{
+    const e=await active(),s=await enter(e),token=await link(e);
+    const [changed,activity]=await Promise.all([reset(token),session('POST',s,'/activity')]);
+    expect(changed.statusCode).toBe(204);expect([200,401]).toContain(activity.statusCode);expect((await session('GET',s)).statusCode).toBe(401);
+  });
+
 });
