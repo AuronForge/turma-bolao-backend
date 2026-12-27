@@ -21,7 +21,7 @@ O banco persiste em volume local. As migrações não são executadas automatica
 Sem Compose, também é possível executar o dbmate instalado apontando DATABASE_URL para um banco de teste preparado:
 
 ```bash
-dbmate --migrations-dir db/migrations --no-dump-schema --strict up
+dbmate --migrations-dir db/migrations --no-dump-schema up --strict
 ```
 
 Não incluir DATABASE_URL real no comando versionado ou em logs. Usar configuração local protegida ou o ambiente do processo.

@@ -35,8 +35,8 @@ jobs:
         run: python3 db/tests/test_schema.py
       - name: dbmate apply, repeat, reverse and reapply
         run: |
-          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema --strict up
-          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema --strict up
+          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema up --strict
+          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema up --strict
           docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema rollback
           docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema rollback
-          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema --strict up
+          docker run --rm --network host --env DATABASE_URL --volume "$PWD/db:/db:ro" ghcr.io/amacneil/dbmate:2.37.0 --no-dump-schema up --strict
