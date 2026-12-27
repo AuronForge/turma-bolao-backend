@@ -16,3 +16,6 @@ export const registration = z.strictObject({
 export const emailRequest = z.strictObject({email:normalizedEmail});
 export const activation = z.strictObject({token:z.string().regex(/^[A-Za-z0-9_-]{43}$/)});
 export type Registration = z.infer<typeof registration>;
+
+export const login = z.strictObject({email:normalizedEmail,password:z.string().min(1).refine(v=>Array.from(v).length<=64)});
+export const passwordReset = z.strictObject({token:activation.shape.token,password,passwordConfirmation:z.string()}).superRefine((v,c)=>{if(v.password!==v.passwordConfirmation)c.addIssue({code:'custom',path:['passwordConfirmation'],message:'As senhas devem ser iguais.'});});

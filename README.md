@@ -32,7 +32,7 @@ cd turma-bolao-backend
 git switch develop
 ```
 
-Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em banco local, executar os 18 casos SQL e entender a reversão. A conta da aplicação não executa DDL. O cadastro/ativação está disponível; login, gestão de bolões e publicação permanecem nas próximas histórias.
+Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em banco local, executar os 18 casos SQL e entender a reversão. A conta da aplicação não executa DDL. O cadastro/ativação está disponível; login, sessão e recuperação também estão implementados na [TB-US-002](docs/access.md). Gestão de bolões e publicação permanecem nas próximas histórias.
 
 ## Branches
 
