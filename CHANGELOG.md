@@ -4,6 +4,8 @@
 
 ### Adicionado
 
+- TB-US-001: Cadastro público, reenvio e ativação transacional em Fastify/MariaDB, testes e imagem privada por digest.
+
 - TB-EN-001: migrações iniciais de acesso/domínio, testes SQL e CI de schema.
 
 - Inicialização do repositório Turma Bolão do zero.

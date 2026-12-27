@@ -1,16 +1,8 @@
 # Documentação do Turma Bolão
 
-## Decisões desta inicialização
+Solução iniciada do zero, com repositórios separados de backend, frontend, infraestrutura e E2E. O [discovery](https://github.com/AuronForge/turma-bolao-discovery) concentra as decisões e o backlog. O fluxo de implementação usa `feature/* → develop → release/* → main`, com merge commit.
 
-- Solução iniciada do zero, sem importação do código do BolaoSena.
-- Quatro repositórios na organização AuronForge: backend, frontend, infraestrutura e e2e.
-- Visibilidade privada para os quatro repositórios.
-- `main` como branch padrão e `develop` para integração.
+- [Cadastro e ativação — TB-US-001](registration.md): endpoints, limites, configuração e verificações HTTP/transacionais.
+- [Migrações e testes de SQL](migrations.md): duas versões de schema, 23 tabelas e 18 cenários de integridade.
 
-## Persistência inicial
-
-- [Migrações e testes de SQL](migrations.md).
-- Duas versões de schema, 23 tabelas da aplicação e testes sintéticos de integridade.
-- Contratos e modelos: [discovery em revisão](https://github.com/AuronForge/turma-bolao-discovery/pull/13).
-
-A estrutura do banco não representa endpoints ou regras de negócio em runtime implementados.
+Login/sessão/recuperação pertencem a TB-US-002. Os modelos de domínio presentes no schema ainda não representam as respectivas jornadas em runtime.

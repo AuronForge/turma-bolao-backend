@@ -13,7 +13,7 @@ Primeira base executável de persistência: duas migrações SQL para 23 tabelas
 - Concentrar regras de bolões, participações e confirmação manual de pagamentos.
 - Gerenciar persistência, migrações e testes do backend.
 
-As responsabilidades orientam a separação dos projetos. A implementação desta entrega está delimitada abaixo; o [discovery](https://github.com/AuronForge/turma-bolao-discovery/pull/13) e os contratos técnicos continuam em revisão.
+As responsabilidades orientam a separação dos projetos. A implementação desta entrega está delimitada abaixo; o [discovery consolidado](https://github.com/AuronForge/turma-bolao-discovery) orienta os contratos e as próximas histórias.
 
 ## Repositórios da solução
 
@@ -42,4 +42,4 @@ Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em 
 - `release/<versao>`: preparação de uma entrega, quando necessária.
 - `hotfix/<id>-<descricao>`: correções urgentes, quando necessárias.
 
-Nesta inicialização foram criadas apenas `main` e `develop`. Consulte [CONTRIBUTING.md](CONTRIBUTING.md) e [docs/README.md](docs/README.md).
+O fluxo usa merge commit em todos os PRs; trabalho novo parte de `develop` e atualiza o PR aberto da mesma história. Consulte [CONTRIBUTING.md](CONTRIBUTING.md) e [docs/README.md](docs/README.md).

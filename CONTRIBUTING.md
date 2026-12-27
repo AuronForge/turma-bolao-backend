@@ -13,7 +13,7 @@
 
 ## Validação
 
-Documente comandos e resultados. Para schema, siga [docs/migrations.md](docs/migrations.md) e execute `python db/tests/test_schema.py` com cliente/banco descartável configurado, ou `python scripts/local.py test-db` no infra. O workflow Schema valida a imagem de banco selecionada; os demais gates de código serão adicionados com a aplicação.
+Documente comandos e resultados. Para schema, siga [docs/migrations.md](docs/migrations.md) e execute `python db/tests/test_schema.py` com cliente/banco descartável configurado, ou `python scripts/local.py test-db` no infra. O workflow Schema valida a imagem de banco selecionada. O workflow API executa lint, tipos, build, testes unitários e integração MariaDB com cobertura mínima de 85% em cada métrica. Veja [docs/registration.md](docs/registration.md) para os comandos e as variáveis do banco descartável.
 
 Mudanças funcionais devem incluir validação compatível com seus riscos. Testes e cenários E2E devem utilizar dados sintéticos e ambientes de desenvolvimento ou teste.
 
