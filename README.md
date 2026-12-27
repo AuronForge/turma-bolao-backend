@@ -4,7 +4,7 @@ API e regras de negócio da plataforma. Produto da AuronForge para gestão de bo
 
 ## Estado atual
 
-Primeira base executável de persistência: duas migrações SQL para 23 tabelas, testes de integridade e workflow de schema. Stack aprovada: Node.js/Fastify e MariaDB. Endpoints e aplicação ainda não estão implementados.
+Primeira base executável de persistência: duas migrações SQL para 23 tabelas, testes de integridade e workflow de schema. Stack aprovada: Node.js/Fastify e MariaDB. Cadastro e ativação do organizador estão implementados em Fastify, com limites, entrega SMTP e testes transacionais. Veja [Cadastro e ativação](docs/registration.md).
 
 ## Responsabilidades previstas
 
@@ -13,7 +13,7 @@ Primeira base executável de persistência: duas migrações SQL para 23 tabelas
 - Concentrar regras de bolões, participações e confirmação manual de pagamentos.
 - Gerenciar persistência, migrações e testes do backend.
 
-As responsabilidades orientam a separação dos projetos. A implementação desta entrega está delimitada abaixo; o [discovery](https://github.com/AuronForge/turma-bolao-discovery/pull/13) e os contratos técnicos continuam em revisão.
+As responsabilidades orientam a separação dos projetos. A implementação desta entrega está delimitada abaixo; o [discovery consolidado](https://github.com/AuronForge/turma-bolao-discovery) orienta os contratos e as próximas histórias.
 
 ## Repositórios da solução
 
@@ -32,7 +32,7 @@ cd turma-bolao-backend
 git switch develop
 ```
 
-Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em banco local, executar os 18 casos SQL e entender a reversão. A conta da aplicação não executa DDL. Ainda não há endpoints ou deploy da aplicação.
+Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em banco local, executar os 18 casos SQL e entender a reversão. A conta da aplicação não executa DDL. O cadastro/ativação está disponível; login, gestão de bolões e publicação permanecem nas próximas histórias.
 
 ## Branches
 
@@ -42,4 +42,4 @@ Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em 
 - `release/<versao>`: preparação de uma entrega, quando necessária.
 - `hotfix/<id>-<descricao>`: correções urgentes, quando necessárias.
 
-Nesta inicialização foram criadas apenas `main` e `develop`. Consulte [CONTRIBUTING.md](CONTRIBUTING.md) e [docs/README.md](docs/README.md).
+O fluxo usa merge commit em todos os PRs; trabalho novo parte de `develop` e atualiza o PR aberto da mesma história. Consulte [CONTRIBUTING.md](CONTRIBUTING.md) e [docs/README.md](docs/README.md).

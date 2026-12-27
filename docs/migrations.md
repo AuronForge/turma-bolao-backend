@@ -1,10 +1,10 @@
 # Migrações iniciais — TB-EN-001
 
-As duas migrações criam as sete tabelas de acesso e as 16 tabelas do domínio propostas no [discovery em revisão](https://github.com/AuronForge/turma-bolao-discovery/pull/13). Esta entrega implementa a estrutura do banco; endpoints, sessões em runtime, rateio e transações de negócio ainda serão implementados no backend.
+As duas migrações criam as sete tabelas de acesso e as 16 tabelas do domínio propostas no [discovery consolidado](https://github.com/AuronForge/turma-bolao-discovery). A entrega de schema estabelece a estrutura do banco. O cadastro e a ativação em runtime estão documentados em [TB-US-001](registration.md); sessões e regras de bolões continuam nas próximas histórias.
 
 ## Ferramenta e aplicação local
 
-Ferramenta fixada: dbmate 2.37.0, com migrações SQL versionadas em `db/migrations`. MariaDB local: imagem 11.4.14. O executor de migrações usa conta própria com DDL; a futura aplicação recebe somente SELECT, INSERT, UPDATE e DELETE.
+Ferramenta fixada: dbmate 2.37.0, com migrações SQL versionadas em `db/migrations`. MariaDB local: imagem 11.4.14. O executor de migrações usa conta própria com DDL; a aplicação recebe somente SELECT, INSERT, UPDATE e DELETE.
 
 Com os dois repositórios lado a lado e a infraestrutura configurada:
 
@@ -16,7 +16,7 @@ python scripts/local.py migrate
 python scripts/local.py test-db
 ```
 
-O banco persiste em volume local. As migrações não são executadas automaticamente ao subir serviços. Uma segunda aplicação com dbmate não reaplica versões já registradas. A ferramenta mantém sua tabela `schema_migrations` além das 23 tabelas da aplicação.
+O banco persiste em volume local. O comando up sobe a base sem migrações; apps-up aplica as migrações sob lock antes de iniciar backend e frontend. Uma segunda aplicação com dbmate não reaplica versões já registradas. A ferramenta mantém sua tabela `schema_migrations` além das 23 tabelas da aplicação.
 
 Sem Compose, também é possível executar o dbmate instalado apontando DATABASE_URL para um banco de teste preparado:
 
