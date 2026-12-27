@@ -5,4 +5,4 @@ Solução iniciada do zero, com repositórios separados de backend, frontend, in
 - [Cadastro e ativação — TB-US-001](registration.md): endpoints, limites, configuração e verificações HTTP/transacionais.
 - [Migrações e testes de SQL](migrations.md): duas versões de schema, 23 tabelas e 18 cenários de integridade.
 
-Login/sessão/recuperação pertencem a TB-US-002. Os modelos de domínio presentes no schema ainda não representam as respectivas jornadas em runtime.
+[Login, sessão e recuperação — TB-US-002](access.md) implementam as seis operações restantes de acesso. Os modelos de domínio presentes no schema ainda não representam as respectivas jornadas em runtime.
