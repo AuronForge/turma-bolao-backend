@@ -6,3 +6,5 @@ Solução iniciada do zero, com repositórios separados de backend, frontend, in
 - [Migrações e testes de SQL](migrations.md): duas versões de schema, 23 tabelas e 18 cenários de integridade.
 
 [Login, sessão e recuperação — TB-US-002](access.md) implementam as seis operações restantes de acesso. Os modelos de domínio presentes no schema ainda não representam as respectivas jornadas em runtime.
+
+- [Configuração dos bolões — TB-US-003](pools.md): rascunhos, validações, isolamento, histórico e concorrência.

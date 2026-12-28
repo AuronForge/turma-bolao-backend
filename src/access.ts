@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import type {PoolConnection} from 'mariadb';
 import {MysqlActivationRepository,date} from './repository.js';
 import {AppError,invalidLink} from './errors.js';
 
@@ -49,8 +50,7 @@ export class MysqlAccessRepository extends MysqlActivationRepository implements 
     if(result.error)throw result.error;
     return result.view;
   }
-  async session(i:SessionInput):Promise<SessionView|null>{
-    return this.transaction(async c=>{
+  protected async lockSession(c:PoolConnection,i:SessionInput){
       const candidate=i.digest?(await c.query<{organizer_id:string}[]>('SELECT organizer_id FROM organizer_sessions WHERE token_digest=?',[i.digest]))[0]:null;
       let account:Identity|undefined,s:Session|undefined;
       if(candidate){
@@ -62,6 +62,13 @@ export class MysqlAccessRepository extends MysqlActivationRepository implements 
         throw required();
       }
       if(i.action!=='read' && i.csrf!==s.csrf_token)throw new AppError(403,'CSRF_REJECTED','Atualize a página e tente novamente.');
+      return {account,s};
+  }
+  async session(i:SessionInput):Promise<SessionView|null>{
+    return this.transaction(async c=>{
+      const locked=await this.lockSession(c,i);
+      if(!locked)return null;
+      const {account,s}=locked;
       if(i.action==='logout'){
         await c.query('UPDATE organizer_sessions SET revoked_at=? WHERE id=?',[i.now,s.id]);
         await this.audit(c,account.id,'LOGOUT',i.now,i.requestId);
