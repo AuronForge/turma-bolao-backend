@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {AppError} from './errors.js';
 const instant=z.iso.datetime({offset:true}).transform(v=>new Date(v).toISOString());
 export const phoneDigits=(v:string)=>v.replace(/\D/g,'');
-const phone=z.string().trim().min(8).max(32).refine(v=>{
+export const phone=z.string().trim().min(8).max(32).refine(v=>{
   if(!/^\+?[0-9\s().-]+$/.test(v))return false;
   const digits=phoneDigits(v),national=digits.length>11&&digits.startsWith('55')?digits.slice(2):digits;
   return /^[1-9][0-9][2-9][0-9]{7,8}$/.test(national);

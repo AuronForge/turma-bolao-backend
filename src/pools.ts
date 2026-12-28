@@ -8,7 +8,7 @@ import {checkDeadlines,phoneDigits,completePoolConfiguration,type CompletePoolCo
 
 const columns={modality:'modality',contestNumber:'contest_number',drawAt:'draw_at',nickname:'nickname',description:'description',instructions:'instructions',pricePerGameCents:'price_per_game_cents',sharingRule:'sharing_rule',maxGamesPerSubmission:'max_games_per_submission',submissionDeadline:'submission_deadline',paymentDeadline:'payment_deadline',pixKey:'pix_key',pixBeneficiary:'pix_beneficiary',organizerWhatsApp:'organizer_whatsapp_original'} as const;
 type Key=keyof typeof columns;
-type Row={id:string;organizer_id:string;public_code:string;entry_status:'DRAFT'|'OPEN'|'CLOSED';conference_status:'CHECKING'|'FINALIZED';revision:bigint;composition_counter:bigint;current_composition_version:bigint|null;current_apportionment_id:string|null;created_at:string;updated_at:string}&Record<string,string|bigint|number|null>;
+export type Row={id:string;organizer_id:string;public_code:string;entry_status:'DRAFT'|'OPEN'|'CLOSED';conference_status:'CHECKING'|'FINALIZED';revision:bigint;composition_counter:bigint;current_composition_version:bigint|null;current_apportionment_id:string|null;created_at:string;updated_at:string}&Record<string,string|bigint|number|null>;
 export type PoolDetail={id:string;publicCode:string;configuration:PoolConfiguration;entryStatus:Row['entry_status'];conferenceStatus:Row['conference_status'];revision:number;latestCompositionVersion:number|null;currentCompositionVersion:number|null;currentApportionmentId:string|null;createdAt:string;updatedAt:string};
 type PageInput={limit:number;cursor?:string};
 type Auth=Omit<SessionInput,'action'>;
@@ -26,7 +26,7 @@ export interface PoolsRepository {
 }
 const iso=(v:string)=>new Date(date(v)).toISOString();
 const missing=()=>new AppError(404,'NOT_FOUND','Bolão não encontrado.');
-function configuration(row:Row):PoolConfiguration{
+export function configuration(row:Row):PoolConfiguration{
   const result:Record<string,unknown>={};
   for(const [field,column] of Object.entries(columns)){
     const value=row[column];if(value===null||value===undefined)continue;
@@ -48,7 +48,7 @@ function cursor(input:string|undefined,scope:string,history=false){
 }
 const nextCursor=(scope:string,value:string,id:string)=>Buffer.from(JSON.stringify({scope,value,id})).toString('base64url');
 export class MysqlPoolsRepository extends MysqlAccessRepository implements PoolsRepository {
-  constructor(pool:Pool,private readonly domainClock:()=>Date=()=>new Date()){super(pool);}
+  constructor(pool:Pool,protected readonly domainClock:()=>Date=()=>new Date()){super(pool);}
   private async authorized<T>(i:Auth,write:boolean,operation:(c:PoolConnection,owner:string)=>Promise<T|AppError>):Promise<T>{
     const result=await this.transaction(async c=>{
       i.now=this.domainClock();
@@ -117,7 +117,7 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
     return {items:page.map(r=>({id:r.id,occurredAt:iso(r.occurred_at),actorType:r.actor_type,actorOrganizerId:r.actor_organizer_id,action:r.action,details:typeof r.details==='string'?JSON.parse(r.details) as Record<string,unknown>:r.details})),nextCursor:rows.length>p.limit&&last?nextCursor(scope,String(last.revision),last.id):null,revision:Number(pool.revision)};
   });}
   private stale(row:Row,status=409){return new AppError(status,'STALE_VERSION','Este bolão foi alterado. Recarregue e revise seus dados.',undefined,undefined,Number(row.revision));}
-  private async expire(c:PoolConnection,row:Row,i:Pick<Auth,'now'|'requestId'>){
+  protected async expire(c:PoolConnection,row:Row,i:Pick<Auth,'now'|'requestId'>){
     if(row.entry_status!=='OPEN'||i.now.getTime()<date(String(row.submission_deadline)))return false;
     const effective=new Date(date(String(row.submission_deadline))),revision=Number(row.revision)+1;
     await c.query("UPDATE pools SET entry_status='CLOSED',submissions_closed_at=?,closure_recorded_at=?,revision=?,updated_at=? WHERE id=?",[effective,i.now,revision,i.now,row.id]);

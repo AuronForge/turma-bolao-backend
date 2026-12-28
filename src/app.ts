@@ -14,9 +14,11 @@ import {accessRoutes} from './access-http.js';
 import type {AccessRepository} from './access.js';
 import {poolRoutes} from './pool-http.js';
 import type {PoolsRepository} from './pools.js';
+import type {ParticipationsRepository,Receipt} from './participations.js';
+import {participationRoutes} from './participation-http.js';
 
 export const acceptedMessage='Se a solicitação puder ser atendida, enviaremos as instruções ao e-mail informado.';
-type Dependencies={config:Config;repository:ActivationRepository;access?:AccessRepository;pools?:PoolsRepository;mailer:Mailer;clock?:()=>Date;hash?:(s:string)=>Promise<string>;verify?:(hash:string,password:string)=>Promise<boolean>;delay?:(ms:number)=>Promise<void>;logging?:boolean};
+type Dependencies={config:Config;repository:ActivationRepository;access?:AccessRepository;pools?:PoolsRepository;participations?:ParticipationsRepository;renderReceipt?:(r:Receipt)=>Promise<Buffer>;mailer:Mailer;clock?:()=>Date;hash?:(s:string)=>Promise<string>;verify?:(hash:string,password:string)=>Promise<boolean>;delay?:(ms:number)=>Promise<void>;logging?:boolean};
 export async function buildApp(d:Dependencies){
   const clock=d.clock??(()=>new Date()),delay=d.delay??(ms=>wait(ms));
   const hash=d.hash??(password=>argon2.hash(password,{type:argon2.argon2id,memoryCost:65536,timeCost:3,parallelism:1}));
@@ -25,7 +27,7 @@ export async function buildApp(d:Dependencies){
   await app.register(rateLimit,{global:false,max:30,timeWindow:60000,errorResponseBuilder:(_req,context)=>new AppError(429,'RATE_LIMITED','Aguarde antes de tentar novamente.',undefined,Math.max(1,Math.ceil(context.ttl/1000)))});
   app.addHook('onRequest',async(req,reply)=>{
     reply.header('cache-control','no-store').header('x-request-id',req.id);
-    if(['POST','PATCH','DELETE'].includes(req.method) && (req.url.startsWith('/api/v1/auth/')||req.url.startsWith('/api/v1/pools')) && req.headers.origin!==d.config.APP_ORIGIN)throw new AppError(403,'ORIGIN_REJECTED','Origem da solicitação não autorizada.');
+    if(['POST','PATCH','DELETE'].includes(req.method) && (req.url.startsWith('/api/v1/auth/')||req.url.startsWith('/api/v1/pools')||req.url.startsWith('/api/v1/public/pools/')) && req.headers.origin!==d.config.APP_ORIGIN)throw new AppError(403,'ORIGIN_REJECTED','Origem da solicitação não autorizada.');
   });
   app.addHook('onResponse',async(req,reply)=>{app.log.info({requestId:req.id,method:req.method,statusCode:reply.statusCode});});
   app.setErrorHandler((error,req,reply)=>{
@@ -66,5 +68,6 @@ export async function buildApp(d:Dependencies){
   app.addHook('onClose',async()=>{await dispatcher.drain();await d.repository.close();});
   if(d.access)await accessRoutes(app,{...d,access:d.access,dispatcher,clock,hash,delay,verify:d.verify??((stored,password)=>argon2.verify(stored,password)),acceptedMessage});
   if(d.pools)await poolRoutes(app,{repository:d.pools,clock});
+  if(d.participations)await participationRoutes(app,{repository:d.participations,render:d.renderReceipt});
   return app;
 }
