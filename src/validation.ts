@@ -1,5 +1,5 @@
 import { z } from 'zod';
-const normalizedEmail = z.preprocess(v => typeof v === 'string' ? v.trim().toLowerCase() : v, z.email().max(254));
+export const normalizedEmail = z.preprocess(v => typeof v === 'string' ? v.trim().toLowerCase() : v, z.email().max(254));
 const password = z.string().superRefine((value, ctx) => {
   if (Array.from(value).length < 8 || Array.from(value).length > 64 ||
       !/\p{Lu}/u.test(value) || !/[0-9]/.test(value) ||
