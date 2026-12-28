@@ -151,10 +151,10 @@ suite('pool configuration on MariaDB',()=>{
 
  it('rechecks the deadline after waiting for a pool lock instead of using request arrival time',async()=>{
   const made=await create(full),p=made.json(),opened=await action(p.id);now=new Date('2026-12-28T12:29:59Z');await touch();const blocker=await admin.getConnection();await blocker.beginTransaction();await blocker.query('SELECT id FROM '+database+'.pools WHERE id=? FOR UPDATE',[p.id]);
-  let pending:ReturnType<typeof call>|undefined;
+  let pending:ReturnType<typeof call>|undefined,completed:string|undefined;
   try{
-   pending=call('PATCH','/'+p.id,{submissionDeadline:'2026-12-28T12:45:00Z'},String(opened.headers.etag)).then(r=>r);
-   await expect.poll(async()=>Number((await query('SELECT COUNT(*) AS n FROM information_schema.INNODB_LOCK_WAITS'))[0].n),{timeout:5000,interval:20}).toBeGreaterThan(0);
+   pending=call('PATCH','/'+p.id,{submissionDeadline:'2026-12-28T12:45:00Z'},String(opened.headers.etag)).then(r=>{completed=r.statusCode+' '+String(r.json().code);return r;});
+   await expect.poll(async()=>{if(completed)throw Error('Request finished before aggregate lock: '+completed);return Number((await query('SELECT COUNT(*) AS n FROM information_schema.INNODB_LOCK_WAITS'))[0].n);},{timeout:5000,interval:250}).toBeGreaterThan(0);
    now=new Date('2026-12-28T12:30:00Z');await blocker.commit();const response=await pending;expect(response.statusCode).toBe(412);expect(response.headers['x-pool-revision']).toBe('3');expect((await publicPage(p.publicCode)).json().acceptingSubmissions).toBe(false);
   }finally{await blocker.rollback();blocker.release();await pending;}
  });
