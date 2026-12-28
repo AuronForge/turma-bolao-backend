@@ -61,7 +61,7 @@ suite('pool configuration on MariaDB',()=>{
   const r=await published(),id=r.json().id,tag=String(r.headers.etag);
   expect((await call('PATCH','/'+id,{submissionDeadline:'2026-12-28T12:45:00Z'},tag)).statusCode).toBe(200);const next=await call('GET','/'+id);expect(next.json().configuration.paymentDeadline).toBe('2026-12-28T13:00:00.000Z');
   expect((await call('PATCH','/'+id,{submissionDeadline:'2026-12-28T12:40:00Z'},String(next.headers.etag))).statusCode).toBe(409);expect((await call('PATCH','/'+id,{submissionDeadline:'2026-12-28T13:01:00Z'},String(next.headers.etag))).statusCode).toBe(422);
-  now=new Date('2026-12-28T12:45:00Z');await query('UPDATE $DB.organizer_sessions SET last_activity_at=? WHERE organizer_id=?',[now,alice.id]);expect((await call('PATCH','/'+id,{submissionDeadline:'2026-12-28T12:50:00Z'},String(next.headers.etag))).statusCode).toBe(409);
+  now=new Date('2026-12-28T12:45:00Z');await query('UPDATE $DB.organizer_sessions SET last_activity_at=? WHERE organizer_id=?',[now,alice.id]);expect((await call('PATCH','/'+id,{submissionDeadline:'2026-12-28T12:50:00Z'},String(next.headers.etag))).statusCode).toBe(412);
   const closed=await published('CLOSED');expect((await call('PATCH','/'+closed.json().id,{submissionDeadline:'2026-12-28T12:55:00Z'},String(closed.headers.etag))).statusCode).toBe(409);
  });
  it('paginates only the owner pools with scoped cursors and validates page inputs',async()=>{
@@ -94,4 +94,59 @@ suite('pool configuration on MariaDB',()=>{
   expect((await create({description:'界'.repeat(2000),instructions:'界'.repeat(4000)})).statusCode).toBe(201);expect((await call('POST','',{instructions:'x'.repeat(66000)})).statusCode).toBe(413);
   expect((await call('GET','/invalid-id')).statusCode).toBe(422);
  });
+ function action(id:string,name='opening',revision:unknown='1',who=alice,body?:Record<string,unknown>){return app.inject({method:'POST',url:'/api/v1/pools/'+id+'/'+name,headers:{origin:config.APP_ORIGIN,cookie:who.cookie,'x-csrf-token':who.csrf,...revision!==null?{'x-pool-revision':String(revision)}:{}},payload:body});}
+ const publicPage=(code:string)=>app.inject({method:'GET',url:'/api/v1/public/pools/'+code});
+ const touch=()=>query('UPDATE $DB.organizer_sessions SET last_activity_at=? WHERE organizer_id=?',[now,alice.id]);
+ it.each(['modality','contestNumber','drawAt','pricePerGameCents','sharingRule','maxGamesPerSubmission','submissionDeadline','paymentDeadline','pixKey','pixBeneficiary','organizerWhatsApp'])('requires %s before opening without publishing an incomplete draft',async key=>{
+  const config:Record<string,unknown>={...full};delete config[key];const made=await create(config),p=made.json();expect((await action(p.id)).statusCode).toBe(422);expect((await publicPage(p.publicCode)).statusCode).toBe(404);expect((await call('GET','/'+p.id)).json().revision).toBe(1);
+ });
+ it('opens with equality between submission and payment, fixes configuration and exposes only the public whitelist',async()=>{
+  const made=await create({...full,submissionDeadline:full.paymentDeadline}),p=made.json();const r=await action(p.id);expect(r.statusCode).toBe(200);expect(r.json()).toMatchObject({entryStatus:'OPEN',revision:2});expect(r.headers.etag).not.toBe(made.headers.etag);expect(r.headers['x-pool-revision']).toBe('2');
+  const response=await publicPage(p.publicCode);expect(response.statusCode).toBe(200);expect(response.headers['cache-control']).toBe('no-store');expect(response.json()).toEqual({publicCode:p.publicCode,configuration:r.json().configuration,entryStatus:'OPEN',acceptingSubmissions:true,notices:[]});expect(JSON.stringify(response.json())).not.toContain(alice.id);expect(response.json()).not.toHaveProperty('id');
+  expect((await action(p.id,'opening',2)).statusCode).toBe(409);expect((await call('PATCH','/'+p.id,{modality:'QUINA'},String(r.headers.etag))).json().code).toBe('IMMUTABLE_CONFIGURATION');
+ });
+ it.each([null,'0','-1','1.1','01','abc','9007199254740992'])('rejects missing or invalid observed revision %s before mutation',async revision=>{const r=await create(full);expect((await action(r.json().id,'opening',revision)).statusCode).toBe(422);expect((await call('GET','/'+r.json().id)).json().entryStatus).toBe('DRAFT');});
+ it('requires current revision, ownership, Origin, session and CSRF for lifecycle actions',async()=>{
+  const made=await create(full),p=made.json();expect((await action(p.id,'opening','2')).json().code).toBe('STALE_VERSION');expect((await action(p.id,'opening','1',bob)).statusCode).toBe(404);
+  for(const headers of [{cookie:alice.cookie,'x-csrf-token':alice.csrf},{origin:config.APP_ORIGIN,cookie:alice.cookie},{origin:config.APP_ORIGIN,'x-csrf-token':alice.csrf}])expect([401,403]).toContain((await app.inject({method:'POST',url:'/api/v1/pools/'+p.id+'/opening',headers:{...headers,'x-pool-revision':'1'}})).statusCode);
+  expect((await action(p.id,'opening',1,alice,{owner:'injected'})).statusCode).toBe(422);expect((await action(randomUUID())).statusCode).toBe(404);expect((await publicPage(p.publicCode)).statusCode).toBe(404);
+ });
+ it('serializes two openings and opening against a draft edit',async()=>{
+  const a=await create(full),id=a.json().id;const responses=await Promise.all([action(id),action(id)]);expect(responses.map(r=>r.statusCode).sort()).toEqual([200,409]);expect((await call('GET','/'+id+'/history')).json().items.map((e:{action:string})=>e.action)).toEqual(['POOL_OPENED','POOL_CREATED']);
+  const b=await create(full),races=await Promise.all([action(b.json().id),call('PATCH','/'+b.json().id,{nickname:'New'},String(b.headers.etag))]);expect(races.filter(r=>r.statusCode===200)).toHaveLength(1);expect([409,412]).toContain(races.find(r=>r.statusCode!==200)!.statusCode);
+ });
+ it.each(['2026-12-28T11:59:59Z','2026-12-28T12:00:00Z'])('opening at or after deadline %s closes immediately with one system event',async submissionDeadline=>{
+  const made=await create({...full,submissionDeadline}),p=made.json(),opened=await action(p.id);expect(opened.statusCode).toBe(200);expect(opened.json()).toMatchObject({entryStatus:'CLOSED',revision:3});expect((await publicPage(p.publicCode)).json().acceptingSubmissions).toBe(false);
+  const events=(await call('GET','/'+p.id+'/history')).json().items;expect(events.map((e:{action:string})=>e.action)).toEqual(['SUBMISSIONS_EXPIRED','POOL_OPENED','POOL_CREATED']);expect(events[0]).toMatchObject({actorType:'SYSTEM',actorOrganizerId:null,occurredAt:new Date(submissionDeadline).toISOString(),details:{effectiveAt:new Date(submissionDeadline).toISOString(),recordedAt:now.toISOString()}});
+ });
+ it('checks the exact deadline and records closure once across concurrent public and private reads',async()=>{
+  const made=await create(full),p=made.json();await action(p.id);now=new Date('2026-12-28T12:29:59.999Z');await touch();expect((await publicPage(p.publicCode)).json().acceptingSubmissions).toBe(true);
+  now=new Date('2026-12-28T12:30:00Z');const reads=await Promise.all([publicPage(p.publicCode),publicPage(p.publicCode),call('GET','/'+p.id),call('GET',''),call('GET','/'+p.id+'/history')]);for(const r of reads)expect(r.statusCode).toBe(200);expect(reads[0].json()).toMatchObject({entryStatus:'CLOSED',acceptingSubmissions:false});
+  const events=(await call('GET','/'+p.id+'/history')).json().items;expect(events.filter((e:{action:string})=>e.action==='SUBMISSIONS_EXPIRED')).toHaveLength(1);expect((await call('GET','/'+p.id)).json().revision).toBe(3);
+ });
+ it.each(['detail','list','history'])('materializes expiry first observed through private %s',async route=>{
+  const made=await create(full),p=made.json();await action(p.id);now=new Date('2026-12-28T12:30:01Z');await touch();const path=route==='detail'?'/'+p.id:route==='history'?'/'+p.id+'/history':'';const r=await call('GET',path);expect(r.statusCode).toBe(200);expect((await query('SELECT entry_status,revision,submissions_closed_at,closure_recorded_at FROM $DB.pools WHERE id=?',[p.id]))[0]).toMatchObject({entry_status:'CLOSED',revision:3n,submissions_closed_at:'2026-12-28 12:30:00.000000',closure_recorded_at:'2026-12-28 12:30:01.000000'});
+ });
+ it.each(['extension','description','closure','opening'])('persists automatic closure independently of refused %s with current revision',async attempt=>{
+  const made=await create(full),p=made.json(),opened=await action(p.id);now=new Date('2026-12-28T12:30:00Z');await touch();const r=attempt==='extension'||attempt==='description'?await call('PATCH','/'+p.id,attempt==='extension'?{submissionDeadline:'2026-12-28T12:45:00Z'}:{description:'Must not save'},String(opened.headers.etag)):await action(p.id,attempt==='closure'?'submission-closure':'opening',2);
+  expect(r.statusCode).toBe(attempt==='extension'||attempt==='description'?412:409);expect(r.json().code).toBe('STALE_VERSION');expect(r.headers['x-pool-revision']).toBe('3');const current=await call('GET','/'+p.id);expect(current.json()).toMatchObject({entryStatus:'CLOSED',revision:3,configuration:{description:full.description}});expect((await call('GET','/'+p.id+'/history')).json().items).toHaveLength(3);
+ });
+ it('closes manually permanently and publishes notices and current contact after allowed edits',async()=>{
+  const made=await create(full),p=made.json();expect((await action(p.id,'submission-closure',1)).json().code).toBe('POOL_NOT_OPEN');await action(p.id);const r=await action(p.id,'submission-closure',2);expect(r.statusCode).toBe(200);expect(r.json()).toMatchObject({entryStatus:'CLOSED',revision:3,conferenceStatus:'CHECKING'});expect((await action(p.id,'submission-closure',3)).statusCode).toBe(409);expect((await action(p.id,'opening',3)).statusCode).toBe(409);
+  expect((await call('PATCH','/'+p.id,{submissionDeadline:'2026-12-28T12:45:00Z'},String(r.headers.etag))).statusCode).toBe(409);const edit=await call('PATCH','/'+p.id,{description:'Revised',instructions:'New instructions',drawAt:'2026-12-28T15:00:00Z',organizerWhatsApp:'+55 (21) 98888-0000'},String(r.headers.etag));expect(edit.statusCode).toBe(200);const page=(await publicPage(p.publicCode)).json();expect(page).toMatchObject({entryStatus:'CLOSED',acceptingSubmissions:false,configuration:{description:'Revised',instructions:'New instructions',organizerWhatsApp:'+55 (21) 98888-0000',paymentDeadline:'2026-12-28T13:00:00.000Z'}});expect(page.notices).toHaveLength(2);expect(page.notices.map((n:{field:string})=>n.field).sort()).toEqual(['drawAt','organizerWhatsApp']);for(const n of page.notices)expect(Object.keys(n).sort()).toEqual(['changedAt','field','message']);
+ });
+ it('extends before expiry with a public notice and preserves the fixed payment deadline',async()=>{
+  const made=await create(full),p=made.json(),opened=await action(p.id);const r=await call('PATCH','/'+p.id,{submissionDeadline:'2026-12-28T13:00:00Z'},String(opened.headers.etag));expect(r.statusCode).toBe(200);const page=(await publicPage(p.publicCode)).json();expect(page.configuration.paymentDeadline).toBe('2026-12-28T13:00:00.000Z');expect(page.notices[0]).toMatchObject({field:'submissionDeadline',message:'O prazo de envio foi prorrogado.'});
+ });
+ it('rolls back opening and manual/automatic closure if history persistence fails, then retries safely',async()=>{
+  const made=await create(full),p=made.json();await query("CREATE TRIGGER $DB.fail_lifecycle_history BEFORE INSERT ON $DB.pool_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic lifecycle fault'");
+  try{expect((await action(p.id)).statusCode).toBe(503);expect((await call('GET','/'+p.id)).json().entryStatus).toBe('DRAFT');}finally{await query('DROP TRIGGER $DB.fail_lifecycle_history');}
+  await action(p.id);await query("CREATE TRIGGER $DB.fail_lifecycle_history BEFORE INSERT ON $DB.pool_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic lifecycle fault'");
+  try{expect((await action(p.id,'submission-closure',2)).statusCode).toBe(503);expect((await call('GET','/'+p.id)).json().entryStatus).toBe('OPEN');now=new Date('2026-12-28T12:30:00Z');expect((await publicPage(p.publicCode)).statusCode).toBe(503);expect((await query('SELECT entry_status,revision FROM $DB.pools WHERE id=?',[p.id]))[0]).toMatchObject({entry_status:'OPEN',revision:2n});}finally{await query('DROP TRIGGER $DB.fail_lifecycle_history');}
+  expect((await publicPage(p.publicCode)).json().acceptingSubmissions).toBe(false);
+ });
+ it('gives identical public 404 for unknown and draft codes without requiring authentication',async()=>{
+  const made=await create(full),draft=await publicPage(made.json().publicCode),unknown=await publicPage(randomUUID());expect(draft.statusCode).toBe(404);expect(unknown.statusCode).toBe(404);expect(draft.json().message).toBe(unknown.json().message);expect((await publicPage('invalid')).statusCode).toBe(422);
+ });
+
 });

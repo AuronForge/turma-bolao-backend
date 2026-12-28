@@ -34,6 +34,7 @@ export async function buildApp(d:Dependencies){
     }
     if(error instanceof AppError){
       if(error.retryAfter)reply.header('retry-after',error.retryAfter);
+      if(error.poolRevision!==undefined)reply.header('x-pool-revision',error.poolRevision);
       return reply.code(error.status).send({code:error.code,message:error.message,...error.fields?{fields:error.fields}:{},requestId:req.id});
     }
     const e=error as {code?:string;statusCode?:number};
