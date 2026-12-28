@@ -19,6 +19,10 @@ export const poolConfiguration=z.strictObject({
   pixKey:z.string().trim().min(1).max(254).optional(),pixBeneficiary:z.string().trim().min(1).max(120).optional(),
   organizerWhatsApp:phone.optional()
 });
+export const completePoolConfiguration=poolConfiguration.required({modality:true,contestNumber:true,drawAt:true,pricePerGameCents:true,sharingRule:true,maxGamesPerSubmission:true,submissionDeadline:true,paymentDeadline:true,pixKey:true,pixBeneficiary:true,organizerWhatsApp:true});
+export type CompletePoolConfiguration=z.infer<typeof completePoolConfiguration>;
+export const observedRevision=z.string().regex(/^[1-9][0-9]*$/).transform(Number).refine(Number.isSafeInteger);
+export const emptyAction=z.strictObject({});
 export type PoolConfiguration=z.infer<typeof poolConfiguration>;
 export const poolPatch=poolConfiguration.refine(v=>Object.keys(v).length>0,'Informe ao menos um campo para alterar.');
 export const pageQuery=z.strictObject({limit:z.coerce.number().int().min(1).max(100).default(20),cursor:z.string().min(1).max(512).optional()});
