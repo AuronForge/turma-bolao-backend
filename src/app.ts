@@ -10,9 +10,11 @@ import { registration,emailRequest,activation } from './validation.js';
 import { AppError,unavailable } from './errors.js';
 import { digestToken } from './repository.js';
 import { MailDispatcher } from './mail.js';
+import {accessRoutes} from './access-http.js';
+import type {AccessRepository} from './access.js';
 
 export const acceptedMessage='Se a solicitação puder ser atendida, enviaremos as instruções ao e-mail informado.';
-type Dependencies={config:Config;repository:ActivationRepository;mailer:Mailer;clock?:()=>Date;hash?:(s:string)=>Promise<string>;delay?:(ms:number)=>Promise<void>;logging?:boolean};
+type Dependencies={config:Config;repository:ActivationRepository;access?:AccessRepository;mailer:Mailer;clock?:()=>Date;hash?:(s:string)=>Promise<string>;verify?:(hash:string,password:string)=>Promise<boolean>;delay?:(ms:number)=>Promise<void>;logging?:boolean};
 export async function buildApp(d:Dependencies){
   const clock=d.clock??(()=>new Date()),delay=d.delay??(ms=>wait(ms));
   const hash=d.hash??(password=>argon2.hash(password,{type:argon2.argon2id,memoryCost:65536,timeCost:3,parallelism:1}));
@@ -21,7 +23,7 @@ export async function buildApp(d:Dependencies){
   await app.register(rateLimit,{global:false,max:30,timeWindow:60000,errorResponseBuilder:(_req,context)=>new AppError(429,'RATE_LIMITED','Aguarde antes de tentar novamente.',undefined,Math.max(1,Math.ceil(context.ttl/1000)))});
   app.addHook('onRequest',async(req,reply)=>{
     reply.header('cache-control','no-store').header('x-request-id',req.id);
-    if(req.method==='POST' && req.url.startsWith('/api/v1/auth/') && req.headers.origin!==d.config.APP_ORIGIN)throw new AppError(403,'ORIGIN_REJECTED','Origem da solicitação não autorizada.');
+    if(['POST','DELETE'].includes(req.method) && req.url.startsWith('/api/v1/auth/') && req.headers.origin!==d.config.APP_ORIGIN)throw new AppError(403,'ORIGIN_REJECTED','Origem da solicitação não autorizada.');
   });
   app.addHook('onResponse',async(req,reply)=>{app.log.info({requestId:req.id,method:req.method,statusCode:reply.statusCode});});
   app.setErrorHandler((error,req,reply)=>{
@@ -59,5 +61,6 @@ export async function buildApp(d:Dependencies){
     return reply.code(204).send();
   });
   app.addHook('onClose',async()=>{await dispatcher.drain();await d.repository.close();});
+  if(d.access)await accessRoutes(app,{...d,access:d.access,dispatcher,clock,hash,delay,verify:d.verify??((stored,password)=>argon2.verify(stored,password)),acceptedMessage});
   return app;
 }

@@ -8,9 +8,10 @@ export function smtpMailer(c:Config):Mailer{
     ...(c.APP_ENV==='production'?{auth:{user:c.SMTP_USER!,pass:c.SMTP_PASSWORD!}}:{}),
     connectionTimeout:3000,greetingTimeout:3000,socketTimeout:5000,logger:false,debug:false
   });
-  return {async send(email,token){
-    const link=new URL('/ativar',c.APP_ORIGIN);link.hash=new URLSearchParams({token}).toString();
-    await transport.sendMail({from:c.SMTP_FROM,to:email,subject:'Ative sua conta no TurmaBolão',text:'Confirme seu e-mail para organizar seus bolões.\n\n'+link.href+'\n\nEste link vale por 24 horas e só pode ser usado uma vez. Se não solicitou o cadastro, ignore esta mensagem.'});
+  return {async send(email,token,purpose){
+    const reset=purpose==='PASSWORD_RESET';
+    const link=new URL(reset?'/redefinir':'/ativar',c.APP_ORIGIN);link.hash=new URLSearchParams({token}).toString();
+    await transport.sendMail({from:c.SMTP_FROM,to:email,subject:reset?'Recupere seu acesso ao TurmaBolão':'Ative sua conta no TurmaBolão',text:reset?'Defina uma nova senha.\n\n'+link.href+'\n\nEste link vale por 30 minutos e só pode ser usado uma vez. Se não solicitou, ignore esta mensagem.':'Confirme seu e-mail para organizar seus bolões.\n\n'+link.href+'\n\nEste link vale por 24 horas e só pode ser usado uma vez. Se não solicitou o cadastro, ignore esta mensagem.'});
   }};
 }
 export class MailDispatcher{
@@ -22,7 +23,7 @@ export class MailDispatcher{
   }
   private async deliver(mail:PendingMail){
     try {
-      try {await this.mailer.send(mail.email,mail.token);}
+      try {await this.mailer.send(mail.email,mail.token,mail.purpose);}
       catch {await this.repository.delivery(mail.attemptId,'FAILED',this.clock());this.failed();return;}
       await this.repository.delivery(mail.attemptId,'ACCEPTED_BY_PROVIDER',this.clock());
     }catch{this.failed();}
