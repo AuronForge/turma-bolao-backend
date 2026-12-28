@@ -24,7 +24,7 @@ export function receiptMarkup(r:Receipt){
   'Encaminhe esta imagem ao organizador junto ao comprovante de pagamento.',
   'Este registro não confirma pagamento nem substitui o recibo oficial da loteria.'
  ];
- return lines.join('\n');
+ return '<span insert_hyphens="false">'+lines.join('\n')+'</span>';
 }
 export async function renderReceipt(r:Receipt):Promise<Buffer>{
  const text=await sharp({text:{text:receiptMarkup(r),font:'DejaVu Sans 30',width:1000,rgba:true,spacing:10,wrap:'word-char'}}).png().toBuffer({resolveWithObject:true});
