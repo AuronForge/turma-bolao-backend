@@ -11,7 +11,7 @@ type Key=keyof typeof columns;
 export type Row={id:string;organizer_id:string;public_code:string;entry_status:'DRAFT'|'OPEN'|'CLOSED';conference_status:'CHECKING'|'FINALIZED';revision:bigint;composition_counter:bigint;current_composition_version:bigint|null;current_apportionment_id:string|null;created_at:string;updated_at:string}&Record<string,string|bigint|number|null>;
 export type PoolDetail={id:string;publicCode:string;configuration:PoolConfiguration;entryStatus:Row['entry_status'];conferenceStatus:Row['conference_status'];revision:number;latestCompositionVersion:number|null;currentCompositionVersion:number|null;currentApportionmentId:string|null;createdAt:string;updatedAt:string};
 type PageInput={limit:number;cursor?:string};
-type Auth=Omit<SessionInput,'action'>;
+export type Auth=Omit<SessionInput,'action'>;
 type PoolSummary=Pick<PoolDetail,'id'|'publicCode'|'entryStatus'|'conferenceStatus'|'revision'|'createdAt'>&{modality:string|null;contestNumber:number|null};
 export type PublicPool={publicCode:string;configuration:CompletePoolConfiguration;entryStatus:'OPEN'|'CLOSED';acceptingSubmissions:boolean;notices:{field:string;changedAt:string;message:string}[]};
 export interface PoolsRepository {
@@ -49,7 +49,7 @@ function cursor(input:string|undefined,scope:string,history=false){
 const nextCursor=(scope:string,value:string,id:string)=>Buffer.from(JSON.stringify({scope,value,id})).toString('base64url');
 export class MysqlPoolsRepository extends MysqlAccessRepository implements PoolsRepository {
   constructor(pool:Pool,protected readonly domainClock:()=>Date=()=>new Date()){super(pool);}
-  private async authorized<T>(i:Auth,write:boolean,operation:(c:PoolConnection,owner:string)=>Promise<T|AppError>):Promise<T>{
+  protected async authorized<T>(i:Auth,write:boolean,operation:(c:PoolConnection,owner:string)=>Promise<T|AppError>):Promise<T>{
     const result=await this.transaction(async c=>{
       i.now=this.domainClock();
       const locked=await this.lockSession(c,{...i,action:write?'activity':'read'});
@@ -63,7 +63,7 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
     if(result instanceof AppError)throw result;
     return result as T;
   }
-  private async owned(c:PoolConnection,owner:string,id:string,i:Auth){
+  protected async owned(c:PoolConnection,owner:string,id:string,i:Auth){
     const row=(await c.query<Row[]>('SELECT * FROM pools WHERE id=? AND organizer_id=? FOR UPDATE',[id,owner]))[0];
     if(!row)throw missing();
     // Recheck time/session after any wait for the aggregate lock.
@@ -116,7 +116,7 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
     const page=rows.slice(0,p.limit),last=page.at(-1);
     return {items:page.map(r=>({id:r.id,occurredAt:iso(r.occurred_at),actorType:r.actor_type,actorOrganizerId:r.actor_organizer_id,action:r.action,details:typeof r.details==='string'?JSON.parse(r.details) as Record<string,unknown>:r.details})),nextCursor:rows.length>p.limit&&last?nextCursor(scope,String(last.revision),last.id):null,revision:Number(pool.revision)};
   });}
-  private stale(row:Row,status=409){return new AppError(status,'STALE_VERSION','Este bolão foi alterado. Recarregue e revise seus dados.',undefined,undefined,Number(row.revision));}
+  protected stale(row:Row,status=409){return new AppError(status,'STALE_VERSION','Este bolão foi alterado. Recarregue e revise seus dados.',undefined,undefined,Number(row.revision));}
   protected async expire(c:PoolConnection,row:Row,i:Pick<Auth,'now'|'requestId'>){
     if(row.entry_status!=='OPEN'||i.now.getTime()<date(String(row.submission_deadline)))return false;
     const effective=new Date(date(String(row.submission_deadline))),revision=Number(row.revision)+1;
@@ -159,7 +159,7 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
     if(config.organizerWhatsApp!==undefined)entries.push(['organizer_whatsapp_digits',phoneDigits(config.organizerWhatsApp)]);
     return entries;
   }
-  private async poolHistory(c:PoolConnection,id:string,owner:string,revision:number,action:string,details:Record<string,unknown>,i:Auth){
+  protected async poolHistory(c:PoolConnection,id:string,owner:string,revision:number,action:string,details:Record<string,unknown>,i:Auth){
     const event=randomUUID();await c.query("INSERT INTO pool_history(id,pool_id,revision,occurred_at,request_id,actor_type,actor_organizer_id,action,details) VALUES (?,?,?,?,?,'ORGANIZER',?,?,?)",[event,id,revision,i.now,i.requestId,owner,action,JSON.stringify(details)]);return event;
   }
 }

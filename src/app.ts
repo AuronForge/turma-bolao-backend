@@ -16,9 +16,11 @@ import {poolRoutes} from './pool-http.js';
 import type {PoolsRepository} from './pools.js';
 import type {ParticipationsRepository,Receipt} from './participations.js';
 import {participationRoutes} from './participation-http.js';
+import {paymentRoutes} from './payment-http.js';
+import type {PaymentsRepository} from './payments.js';
 
 export const acceptedMessage='Se a solicitação puder ser atendida, enviaremos as instruções ao e-mail informado.';
-type Dependencies={config:Config;repository:ActivationRepository;access?:AccessRepository;pools?:PoolsRepository;participations?:ParticipationsRepository;renderReceipt?:(r:Receipt)=>Promise<Buffer>;mailer:Mailer;clock?:()=>Date;hash?:(s:string)=>Promise<string>;verify?:(hash:string,password:string)=>Promise<boolean>;delay?:(ms:number)=>Promise<void>;logging?:boolean};
+type Dependencies={config:Config;repository:ActivationRepository;access?:AccessRepository;pools?:PoolsRepository;participations?:ParticipationsRepository;payments?:PaymentsRepository;renderReceipt?:(r:Receipt)=>Promise<Buffer>;mailer:Mailer;clock?:()=>Date;hash?:(s:string)=>Promise<string>;verify?:(hash:string,password:string)=>Promise<boolean>;delay?:(ms:number)=>Promise<void>;logging?:boolean};
 export async function buildApp(d:Dependencies){
   const clock=d.clock??(()=>new Date()),delay=d.delay??(ms=>wait(ms));
   const hash=d.hash??(password=>argon2.hash(password,{type:argon2.argon2id,memoryCost:65536,timeCost:3,parallelism:1}));
@@ -69,5 +71,6 @@ export async function buildApp(d:Dependencies){
   if(d.access)await accessRoutes(app,{...d,access:d.access,dispatcher,clock,hash,delay,verify:d.verify??((stored,password)=>argon2.verify(stored,password)),acceptedMessage});
   if(d.pools)await poolRoutes(app,{repository:d.pools,clock});
   if(d.participations)await participationRoutes(app,{repository:d.participations,render:d.renderReceipt});
+  if(d.payments)await paymentRoutes(app,{repository:d.payments,clock});
   return app;
 }
