@@ -60,7 +60,7 @@ export class MysqlParticipationsRepository extends MysqlPoolsRepository implemen
   if(!authorized||!timingSafeEqual(authorized.receipt_secret_digest,digestToken(secret)))throw missing();
   return this.readReceipt(c,authorized.pool_id,id);
  });}
- private async readReceipt(c:PoolConnection,poolId:string,id:string):Promise<Receipt>{
+ protected async readReceipt(c:PoolConnection,poolId:string,id:string):Promise<Receipt>{
   const r=(await c.query<{id:string;issued_at:string;name_original:string;whatsapp_original:string;email_original:string;immutable_pool_snapshot:CompletePoolConfiguration|string;total_cents:bigint}[]>('SELECT id,issued_at,name_original,whatsapp_original,email_original,immutable_pool_snapshot,total_cents FROM participations WHERE pool_id=? AND id=?',[poolId,id]))[0];
   if(!r)throw missing();
   const games=await c.query<{id:string;numbers_json:number[]|string}[]>('SELECT id,numbers_json FROM participation_games WHERE pool_id=? AND participation_id=? ORDER BY position',[poolId,id]);
