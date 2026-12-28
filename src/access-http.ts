@@ -9,7 +9,7 @@ import {emailRequest,login,passwordReset} from './validation.js';
 
 type Deps={config:Config;repository:ActivationRepository;access:AccessRepository;dispatcher:MailDispatcher;clock:()=>Date;hash:(s:string)=>Promise<string>;verify:(hash:string,password:string)=>Promise<boolean>;delay:(ms:number)=>Promise<void>;acceptedMessage:string};
 export const sessionCookie=(token:string)=>'__Host-tb_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+(token?'3600':'0');
-function cookieDigest(cookie:string|undefined){
+export function cookieDigest(cookie:string|undefined){
   const values=(cookie??'').split(';').map(v=>v.trim()).filter(v=>v.startsWith('__Host-tb_session='));
   const token=values.length===1?values[0].slice('__Host-tb_session='.length):'';
   return /^[A-Za-z0-9_-]{43}$/.test(token)?digestToken(token):null;
