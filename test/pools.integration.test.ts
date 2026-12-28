@@ -20,7 +20,7 @@ suite('pool configuration on MariaDB',()=>{
  async function create(data:Record<string,unknown>={}){const r=await call('POST','',data);expect(r.statusCode).toBe(201);return r;}
  async function published(state='OPEN'){const made=await create(full);await query('UPDATE $DB.pools SET entry_status=?,opened_at=? WHERE id=?',[state,now,made.json().id]);return call('GET','/'+made.json().id);}
  beforeAll(async()=>{database='tb_pools_test_'+randomUUID().replaceAll('-','');admin=mariadb.createPool({...credentials,multipleStatements:true,connectionLimit:2});await admin.query('CREATE DATABASE '+database+' CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');for(const f of readdirSync('db/migrations').sort()){const sql=readFileSync('db/migrations/'+f,'utf8').split('-- migrate:up transaction:false')[1].split('-- migrate:down')[0];await admin.query('USE '+database+';'+sql);}});
- beforeEach(async()=>{now=new Date('2026-12-28T12:00:00Z');alice=await identity();bob=await identity();pool=mariadb.createPool({...credentials,database,connectionLimit:5});repository=new MysqlPoolsRepository(pool);app=await buildApp({config,repository,access:repository,pools:repository,clock:()=>now,hash:async()=> 'synthetic',verify:async()=>false,delay:async()=>{},mailer:{send:async()=>{}}});});
+ beforeEach(async()=>{now=new Date('2026-12-28T12:00:00Z');alice=await identity();bob=await identity();pool=mariadb.createPool({...credentials,database,connectionLimit:5});repository=new MysqlPoolsRepository(pool,()=>now);app=await buildApp({config,repository,access:repository,pools:repository,clock:()=>now,hash:async()=> 'synthetic',verify:async()=>false,delay:async()=>{},mailer:{send:async()=>{}}});});
  afterEach(async()=>{await app.close();});afterAll(async()=>{await admin.query('DROP DATABASE '+database);await admin.end();});
  it('creates partial drafts, preserves exact cents and UTC dates, and records creation privately',async()=>{
   const empty=await create();expect(empty.json().configuration).toEqual({});expect(empty.json().entryStatus).toBe('DRAFT');expect(empty.json()).not.toHaveProperty('organizerId');
@@ -147,6 +147,16 @@ suite('pool configuration on MariaDB',()=>{
  });
  it('gives identical public 404 for unknown and draft codes without requiring authentication',async()=>{
   const made=await create(full),draft=await publicPage(made.json().publicCode),unknown=await publicPage(randomUUID());expect(draft.statusCode).toBe(404);expect(unknown.statusCode).toBe(404);expect(draft.json().message).toBe(unknown.json().message);expect((await publicPage('invalid')).statusCode).toBe(422);
+ });
+
+ it('rechecks the deadline after waiting for a pool lock instead of using request arrival time',async()=>{
+  const made=await create(full),p=made.json(),opened=await action(p.id);now=new Date('2026-12-28T12:29:59Z');await touch();const blocker=await admin.getConnection();await blocker.beginTransaction();await blocker.query('SELECT id FROM '+database+'.pools WHERE id=? FOR UPDATE',[p.id]);
+  let pending:ReturnType<typeof call>|undefined;
+  try{
+   pending=call('PATCH','/'+p.id,{submissionDeadline:'2026-12-28T12:45:00Z'},String(opened.headers.etag)).then(r=>r);
+   await expect.poll(async()=>Number((await query('SELECT COUNT(*) AS n FROM information_schema.INNODB_LOCK_WAITS'))[0].n),{timeout:5000,interval:20}).toBeGreaterThan(0);
+   now=new Date('2026-12-28T12:30:00Z');await blocker.commit();const response=await pending;expect(response.statusCode).toBe(412);expect(response.headers['x-pool-revision']).toBe('3');expect((await publicPage(p.publicCode)).json().acceptingSubmissions).toBe(false);
+  }finally{await blocker.rollback();blocker.release();await pending;}
  });
 
 });

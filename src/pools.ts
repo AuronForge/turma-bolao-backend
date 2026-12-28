@@ -1,5 +1,5 @@
 import {randomUUID,createHash} from 'node:crypto';
-import type {PoolConnection} from 'mariadb';
+import type {Pool,PoolConnection} from 'mariadb';
 import {z} from 'zod';
 import {MysqlAccessRepository,type SessionInput} from './access.js';
 import {date} from './repository.js';
@@ -48,10 +48,13 @@ function cursor(input:string|undefined,scope:string,history=false){
 }
 const nextCursor=(scope:string,value:string,id:string)=>Buffer.from(JSON.stringify({scope,value,id})).toString('base64url');
 export class MysqlPoolsRepository extends MysqlAccessRepository implements PoolsRepository {
+  constructor(pool:Pool,private readonly domainClock:()=>Date=()=>new Date()){super(pool);}
   private async authorized<T>(i:Auth,write:boolean,operation:(c:PoolConnection,owner:string)=>Promise<T|AppError>):Promise<T>{
     const result=await this.transaction(async c=>{
+      i.now=this.domainClock();
       const locked=await this.lockSession(c,{...i,action:write?'activity':'read'});
       if(!locked)throw new AppError(401,'AUTHENTICATION_REQUIRED','Entre novamente.');
+      i.now=this.domainClock();await this.lockSession(c,{...i,action:'read'});
       const result=await operation(c,locked.account.id);
       await c.query('UPDATE organizer_sessions SET last_activity_at=? WHERE id=?',[new Date(Math.max(i.now.getTime(),date(locked.s.last_activity_at))),locked.s.id]);
       return result;
@@ -60,15 +63,18 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
     if(result instanceof AppError)throw result;
     return result as T;
   }
-  private async owned(c:PoolConnection,owner:string,id:string){
+  private async owned(c:PoolConnection,owner:string,id:string,i:Auth){
     const row=(await c.query<Row[]>('SELECT * FROM pools WHERE id=? AND organizer_id=? FOR UPDATE',[id,owner]))[0];
-    if(!row)throw missing();return row;
+    if(!row)throw missing();
+    // Recheck time/session after any wait for the aggregate lock.
+    i.now=this.domainClock();await this.lockSession(c,{...i,action:'read'});
+    return row;
   }
   async listPools(i:Auth,p:PageInput){return this.authorized(i,false,async(c,owner)=>{
     const scope=owner+'/pools',after=cursor(p.cursor,scope);
     const rows=await c.query<Row[]>('SELECT * FROM pools WHERE organizer_id=?'+(after?' AND (created_at<? OR (created_at=? AND id<?))':'')+' ORDER BY created_at DESC,id DESC LIMIT ?',[owner,...after?[after.value,after.value,after.id]:[],p.limit+1]);
     const page=rows.slice(0,p.limit),last=page.at(-1);
-    for(let n=0;n<page.length;n++){const row=await this.owned(c,owner,page[n].id);await this.expire(c,row,i);page[n]=row;}
+    for(let n=0;n<page.length;n++){const row=await this.owned(c,owner,page[n].id,i);await this.expire(c,row,i);page[n]=row;}
     return {items:page.map(row=>({id:row.id,publicCode:row.public_code,modality:row.modality===null?null:String(row.modality),contestNumber:row.contest_number===null?null:Number(row.contest_number),entryStatus:row.entry_status,conferenceStatus:row.conference_status,revision:Number(row.revision),createdAt:iso(row.created_at)})),nextCursor:rows.length>p.limit&&last?nextCursor(scope,last.created_at,last.id):null};
   });}
   async createPool(i:Auth,config:PoolConfiguration){return this.authorized(i,true,async(c,owner)=>{
@@ -76,11 +82,11 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
     const id=randomUUID(),entries=this.entries(config);
     await c.query('INSERT INTO pools(id,organizer_id,public_code,created_at,updated_at'+entries.map(([k])=>','+k).join('')+') VALUES (?,?,?,?,?'+entries.map(()=>',?').join('')+')',[id,owner,randomUUID(),i.now,i.now,...entries.map(([,v])=>v)]);
     await this.poolHistory(c,id,owner,1,'POOL_CREATED',{fields:Object.keys(config)},i);
-    return detail(await this.owned(c,owner,id));
+    return detail(await this.owned(c,owner,id,i));
   });}
-  async getPool(i:Auth,id:string){return this.authorized(i,false,async(c,owner)=>{const row=await this.owned(c,owner,id);await this.expire(c,row,i);return detail(row);});}
+  async getPool(i:Auth,id:string){return this.authorized(i,false,async(c,owner)=>{const row=await this.owned(c,owner,id,i);await this.expire(c,row,i);return detail(row);});}
   async updatePool(i:Auth,id:string,patch:PoolConfiguration,tag:string|undefined){return this.authorized(i,true,async(c,owner)=>{
-    const row=await this.owned(c,owner,id);
+    const row=await this.owned(c,owner,id,i);
     if(await this.expire(c,row,i))return this.stale(row,412);
     const before=detail(row);
     if(tag===undefined)throw new AppError(428,'PRECONDITION_REQUIRED','Recarregue o bolão antes de salvar.');
@@ -101,10 +107,10 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
       const messages={drawAt:'A data e hora do sorteio foram atualizadas.',submissionDeadline:'O prazo de envio foi prorrogado.',organizerWhatsApp:'O WhatsApp do organizador foi atualizado.'};
       await c.query('INSERT INTO pool_notices(id,pool_id,history_event_id,field,changed_at,public_message) VALUES (?,?,?,?,?,?)',[randomUUID(),id,event,k,i.now,messages[k as keyof typeof messages]]);
     }
-    return detail(await this.owned(c,owner,id));
+    return detail(await this.owned(c,owner,id,i));
   });}
   async history(i:Auth,id:string,p:PageInput){return this.authorized(i,false,async(c,owner)=>{
-    const pool=await this.owned(c,owner,id),scope=owner+'/'+id+'/history',after=cursor(p.cursor,scope,true);
+    const pool=await this.owned(c,owner,id,i),scope=owner+'/'+id+'/history',after=cursor(p.cursor,scope,true);
     await this.expire(c,pool,i);
     const rows=await c.query<{id:string;revision:bigint;occurred_at:string;actor_type:string;actor_organizer_id:string|null;action:string;details:Record<string,unknown>|string}[]>('SELECT id,revision,occurred_at,actor_type,actor_organizer_id,action,details FROM pool_history WHERE pool_id=?'+(after?' AND revision<?':'')+' ORDER BY revision DESC LIMIT ?',[id,...after?[after.value]:[],p.limit+1]);
     const page=rows.slice(0,p.limit),last=page.at(-1);
@@ -120,7 +126,7 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
     return true;
   }
   async openPool(i:Auth,id:string,revision:number){return this.authorized(i,true,async(c,owner)=>{
-    const row=await this.owned(c,owner,id);
+    const row=await this.owned(c,owner,id,i);
     if(await this.expire(c,row,i))return this.stale(row);
     if(Number(row.revision)!==revision)throw this.stale(row);
     if(row.entry_status!=='DRAFT')throw new AppError(409,'POOL_NOT_DRAFT','Este bolão já foi aberto. Os envios não podem ser reabertos.');
@@ -128,23 +134,23 @@ export class MysqlPoolsRepository extends MysqlAccessRepository implements Pools
     const next=revision+1;
     await c.query("UPDATE pools SET entry_status='OPEN',opened_at=?,revision=?,updated_at=? WHERE id=?",[i.now,next,i.now,id]);
     await this.poolHistory(c,id,owner,next,'POOL_OPENED',{},i);
-    const opened=await this.owned(c,owner,id);await this.expire(c,opened,i);
+    const opened=await this.owned(c,owner,id,i);await this.expire(c,opened,i);
     return detail(opened);
   });}
   async closeSubmissions(i:Auth,id:string,revision:number){return this.authorized(i,true,async(c,owner)=>{
-    const row=await this.owned(c,owner,id);
+    const row=await this.owned(c,owner,id,i);
     if(await this.expire(c,row,i))return this.stale(row);
     if(Number(row.revision)!==revision)throw this.stale(row);
     if(row.entry_status!=='OPEN')throw new AppError(409,'POOL_NOT_OPEN','Só é possível encerrar um bolão com envios abertos. O encerramento é definitivo.');
     const next=revision+1;
     await c.query("UPDATE pools SET entry_status='CLOSED',submissions_closed_at=?,closure_recorded_at=?,revision=?,updated_at=? WHERE id=?",[i.now,i.now,next,i.now,id]);
     await this.poolHistory(c,id,owner,next,'SUBMISSIONS_CLOSED',{effectiveAt:i.now.toISOString(),recordedAt:i.now.toISOString()},i);
-    return detail(await this.owned(c,owner,id));
+    return detail(await this.owned(c,owner,id,i));
   });}
   async publicPool(code:string,now:Date,requestId:string):Promise<PublicPool>{return this.transaction(async c=>{
     const row=(await c.query<Row[]>("SELECT * FROM pools WHERE public_code=? AND entry_status<>'DRAFT' FOR UPDATE",[code]))[0];
     if(!row)throw missing();
-    await this.expire(c,row,{now,requestId});
+    now=this.domainClock();await this.expire(c,row,{now,requestId});
     const notices=await c.query<{field:string;changed_at:string;public_message:string}[]>('SELECT field,changed_at,public_message FROM pool_notices WHERE pool_id=? ORDER BY changed_at,id',[row.id]);
     return {publicCode:row.public_code,configuration:completePoolConfiguration.parse(configuration(row)),entryStatus:row.entry_status as 'OPEN'|'CLOSED',acceptingSubmissions:row.entry_status==='OPEN',notices:notices.map(n=>({field:n.field,changedAt:iso(n.changed_at),message:n.public_message}))};
   });}

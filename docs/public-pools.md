@@ -6,7 +6,7 @@ POST `/api/v1/pools/{poolId}/submission-closure` antecipa o encerramento definit
 
 GET `/api/v1/public/pools/{publicCode}` não exige sessão e retorna somente condições, estado, aceitação e avisos. Rascunho/desconhecido retornam o mesmo 404; nenhum proprietário, histórico privado ou participação é exposto. Respostas são no-store; limite técnico 60/minuto/IP/rota.
 
-A API materializa o prazo sob lock do bolão em consultas públicas/privadas (detalhe, lista e histórico) e antes de alterações/ações. O evento SYSTEM SUBMISSIONS_EXPIRED é único, com instante efetivo igual ao prazo e instante de gravação separado. Não depende de job. Falha técnica reverte estado/histórico juntos. Uma ação com versão anterior ao fechamento é recusada com STALE_VERSION (PATCH 412, ações 409), informa X-Pool-Revision e preserva o fechamento de sistema já gravado; não grava a ação solicitada.
+A API materializa o prazo sob lock do bolão em consultas públicas/privadas (detalhe, lista e histórico) e antes de alterações/ações. O evento SYSTEM SUBMISSIONS_EXPIRED é único, com instante efetivo igual ao prazo e instante de gravação separado. Não depende de job. O relógio e a sessão são revalidados após obter o lock do bolão, incluindo espera que atravesse o prazo. Falha técnica reverte estado/histórico juntos. Uma ação com versão anterior ao fechamento é recusada com STALE_VERSION (PATCH 412, ações 409), informa X-Pool-Revision e preserva o fechamento de sistema já gravado; não grava a ação solicitada.
 
 Abertura e encerramento manual também usam revisão/histórico atômicos. Configurações fixadas seguem a TB-US-003. Alterações permitidas de sorteio, contato e prorrogação publicam avisos; prorrogação só antes do prazo e com recebimento aberto. Nenhuma alteração reabre CLOSED.
 
