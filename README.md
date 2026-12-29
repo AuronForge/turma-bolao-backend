@@ -46,4 +46,8 @@ O fluxo usa merge commit em todos os PRs; trabalho novo parte de `develop` e atu
 
 ## Conferência e composições (TB-US-008)
 
-A API privada finaliza conferências somente com envios encerrados e todos os comprovantes resolvidos. Cada finalização cria um snapshot completo e numerado; cancelados explicam exclusões sem gerar elegibilidade/peso. Reabertura explícita preserva versões, invalida apuração vigente e não reabre envios. Consultas privadas leem as versões congeladas. Veja [Contrato e validação](docs/conference.md). Apuração financeira permanece na TB-US-009.
+A API privada finaliza conferências somente com envios encerrados e todos os comprovantes resolvidos. Cada finalização cria um snapshot completo e numerado; cancelados explicam exclusões sem gerar elegibilidade/peso. Reabertura explícita preserva versões, invalida apuração vigente e não reabre envios. Consultas privadas leem as versões congeladas. Veja [Contrato e validação](docs/conference.md). Apuração financeira está implementada na TB-US-009.
+
+## Apuração e rateio (TB-US-009)
+
+[Resultado manual, demonstrativo e histórico](docs/apportionments.md) completam as três operações restantes do domínio. Cálculo exato sobre a composição vigente, correções preservadas e invalidação por reabertura; pagamentos e comunicação manuais.

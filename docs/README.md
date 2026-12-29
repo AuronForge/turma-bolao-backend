@@ -8,3 +8,7 @@ Solução iniciada do zero, com repositórios separados de backend, frontend, in
 [Login, sessão e recuperação — TB-US-002](access.md) implementam as seis operações restantes de acesso. Os modelos de domínio presentes no schema ainda não representam as respectivas jornadas em runtime.
 
 - [Configuração dos bolões — TB-US-003](pools.md): rascunhos, validações, isolamento, histórico e concorrência.
+
+## Apuração e rateio (TB-US-009)
+
+[Resultado manual, demonstrativo e histórico](apportionments.md) completam as três operações restantes do domínio. Cálculo exato sobre a composição vigente, correções preservadas e invalidação por reabertura; pagamentos e comunicação manuais.
