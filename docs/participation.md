@@ -15,3 +15,7 @@ POST `/api/v1/public/pools/{publicCode}/receipts/{receiptId}/image` exige Origin
 Renderização com sharp 0.35.6 e fontes DejaVu instaladas no contêiner. Texto Pango escapado, quebra por palavra/caractere sem hifenização automática (preservando e-mails/identificadores) e largura de 1080 px. PNG inclui dados/ID, concurso/modalidade, jogos, total, regra de rateio, Pix/favorecido, prazo e instruções. Horários usam explicitamente America/Sao_Paulo. A imagem não contém segredo; botão de contato na interface usa o WhatsApp público atualizado, separado do snapshot.
 
 Verificação: testes reais MariaDB de replay/concorrência, duplicidade, isolamento, divergência, prazo e rollback; geração/legibilidade com um e dez jogos nas três modalidades. Pipeline mantém gate de 85% nas quatro métricas. Conferência/cancelamento/composição/rateio continuam nas histórias seguintes.
+
+## Leitura do identificador
+
+O UUID do comprovante é apresentado em maiúsculas no PNG para distinguir melhor letras e números. Seu valor persistido e o JSON permanecem canônicos em minúsculas. Parâmetros UUID de bolão, código público, comprovante e apuração são normalizados para minúsculas antes de consultar o banco. Cookies, CSRF e segredos não recebem essa transformação. O identificador impresso pode ser usado na API sem depender da caixa.

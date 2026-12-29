@@ -19,6 +19,8 @@ Os controles negativos rejeitam propriedades extras, campos ausentes, tipos, for
 - O contrato original exigia X-CSRF-Token inclusive na saída idempotente. A aplicação aceitava a ausência quando a sessão estava inativa. O transporte agora retorna 403/CSRF_REJECTED para cabeçalho ausente ou vazio antes de chamar o repositório. Com o cabeçalho informado, a saída continua devolvendo 204 e limpando o cookie. A correspondência com o token continua obrigatória para sessões ativas. O frontend já envia o cabeçalho.
 - GET e DELETE de `/auth/session` já tinham limite adicional por IP. O OpenAPI passa a declarar suas respostas 429 e Retry-After. Há testes que atingem o limite nas duas operações.
 
+- Para reduzir ambiguidades visuais entre letras minúsculas e dígitos, o PNG apresenta o UUID em maiúsculas, mantendo o identificador persistido/JSON em minúsculas. Parâmetros UUID são normalizados antes da consulta; um teste integrado cobre envio, consulta privada e página pública com caixa alta. Cookies, CSRF e segredos permanecem exatos. Uma amostra local de 128 PNGs com UUIDs distintos foi comparada sem falhas, sem substituir a qualificação da imagem publicada.
+
 ## Evidência e limites
 
 O comando cria um diretório novo para cada execução e não aceita relatórios anteriores. Falha se a suíte falhar, se houver divergência ou se alguma das 31 operações não tiver sucesso e erro observados. O artefato inclui commit da combinação testada, run ID, hashes dos contratos e contagens. O resultado precisa ser avaliado junto aos testes e ao commit do PR.

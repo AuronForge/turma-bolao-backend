@@ -34,3 +34,5 @@
 - Gate das trocas HTTP contra os dois contratos congelados, com cobertura por operação e controles negativos.
 - Cabeçalho CSRF obrigatório também na saída idempotente, conforme o contrato.
 
+
+- Identificador do PNG em maiúsculas para leitura e parâmetros UUID normalizados, sem alterar a identidade persistida.

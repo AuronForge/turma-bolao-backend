@@ -9,7 +9,7 @@ export function receiptMarkup(r:Receipt){
   '<span font_desc="DejaVu Sans Bold 42" foreground="#075e50">TurmaBolão</span>',
   '<b>Comprovante de participação</b>',
   '<b>Aguardando confirmação de pagamento</b>',
-  '', 'Identificador: '+escape(r.id), 'Emitido em: '+instant(r.issuedAt),
+  '', 'Identificador: '+escape(r.id.toUpperCase()), 'Emitido em: '+instant(r.issuedAt),
   'Horários: America/Sao_Paulo', '',
   '<b>'+escape(p.nickname||'Bolão da turma')+'</b>',
   modalities[p.modality].label+' · Concurso '+p.contestNumber,

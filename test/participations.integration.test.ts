@@ -39,6 +39,12 @@ suite('public participation on MariaDB',()=>{
   const p=await make(),r=await submit(p.publicCode,{...body(),...patch});expect(r.statusCode).toBe(422);expect((await query('SELECT COUNT(*) AS n FROM $DB.participations WHERE pool_id=?',[p.id]))[0].n).toBe(0n);
  });
  it.each(['LOTOFACIL','QUINA'] as const)('applies exact modality boundaries for %s',async modality=>{const p=await make({modality});for(const invalid of [{numbers:[1,2,3,4,5,6]},{numbers:Array.from({length:modalities[modality].count},(_,n)=>n===0?modalities[modality].max+1:n)}])expect((await submit(p.publicCode,{...body(1,modality),games:[invalid]})).statusCode).toBe(422);});
+ it('resolves uppercase UUIDs from printed receipts without changing their stored identity',async()=>{
+  const p=await make(),created=await submit(p.publicCode.toUpperCase());expect(created.statusCode).toBe(201);
+  const id=created.json().id,privateView=await manage('GET','/'+p.id.toUpperCase()+'/participations/'+id.toUpperCase());
+  expect(privateView.statusCode).toBe(200);expect(privateView.json().receipt.id).toBe(id);
+  const page=await app.inject({method:'GET',url:'/api/v1/public/pools/'+p.publicCode.toUpperCase()});expect(page.statusCode).toBe(200);expect(page.json().publicCode).toBe(p.publicCode);
+ });
  it('respects the configured game limit and rejects total overflow before writing',async()=>{
   const one=await make({maxGamesPerSubmission:1});expect((await submit(one.publicCode,body(2))).statusCode).toBe(422);
   const huge=await make({pricePerGameCents:'999999999999999999'});expect((await submit(huge.publicCode,body(2))).statusCode).toBe(422);expect((await submit(huge.publicCode)).json().totalCents).toBe('999999999999999999');
