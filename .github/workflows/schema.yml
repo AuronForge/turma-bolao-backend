@@ -1,7 +1,6 @@
 name: Schema
 on:
-  pull_request:
-    branches: [develop, main]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

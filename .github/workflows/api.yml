@@ -6,6 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
+  schema:
+    uses: ./.github/workflows/schema.yml
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -42,7 +44,7 @@ jobs:
           path: coverage/
           retention-days: 30
   image:
-    needs: verify
+    needs: [schema, verify]
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 15
