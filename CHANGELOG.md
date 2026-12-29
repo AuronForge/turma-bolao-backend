@@ -23,3 +23,9 @@
 - Resultado e classificação nas três modalidades; centavos exatos, pesos, parcelas e resíduo.
 - Histórico preservado nas correções e invalidação por reabertura.
 - Validações, isolamento, revisão observada e testes de regressão.
+
+## TB-EN-004 — Gate de schema e API
+
+- Publicação de imagem depende de schema e verify no mesmo workflow API.
+- Schema reutilizável no mesmo commit, preservando a execução manual e os testes existentes.
+- Prova controlada de falha antes da validação positiva; nenhuma migração adicional no diff final.

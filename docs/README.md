@@ -12,3 +12,5 @@ Solução iniciada do zero, com repositórios separados de backend, frontend, in
 ## Apuração e rateio (TB-US-009)
 
 [Resultado manual, demonstrativo e histórico](apportionments.md) completam as três operações restantes do domínio. Cálculo exato sobre a composição vigente, correções preservadas e invalidação por reabertura; pagamentos e comunicação manuais.
+
+- [Gates de schema/API — TB-EN-004](ci-gates.md): dependências de publicação, prova negativa/positiva e checks emitidos.

@@ -51,3 +51,7 @@ A API privada finaliza conferências somente com envios encerrados e todos os co
 ## Apuração e rateio (TB-US-009)
 
 [Resultado manual, demonstrativo e histórico](docs/apportionments.md) completam as três operações restantes do domínio. Cálculo exato sobre a composição vigente, correções preservadas e invalidação por reabertura; pagamentos e comunicação manuais.
+
+## Publicação de imagens
+
+O [gate de schema e API](docs/ci-gates.md) aguarda as duas validações no mesmo workflow antes de publicar a imagem privada. A revisão dos demais critérios do TB-EN-004 permanece no discovery.
