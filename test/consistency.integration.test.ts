@@ -1,4 +1,4 @@
-import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import mariadb,{type Pool,type PoolConnection} from 'mariadb';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -21,7 +21,7 @@ class ScheduledRepository extends MysqlApportionmentsRepository {
 const suite=process.env.RUN_DB_TESTS==='1'?describe:describe.skip;
 suite('committed aggregate visibility on MariaDB',()=>{
   let admin:Pool,repository:ScheduledRepository,app:Awaited<ReturnType<typeof buildApp>>;
-  let database:string,now:Date,cookie:string,csrf:string;
+  let database:string,now:Date,cookie:string,csrf:string,owner:string;
   const config=loadConfig({APP_ORIGIN:'https://localhost:9443',DATABASE_URL:'mysql://root:synthetic@127.0.0.1/test',ADDRESS_KEY_SECRET:'a'.repeat(64),SMTP_HOST:'mailpit'});
   const url=new URL(process.env.TEST_DB_URL??'mysql://root:ci-schema-synthetic@127.0.0.1:3306/');
   const credentials={host:url.hostname,port:Number(url.port||3306),user:decodeURIComponent(url.username),password:decodeURIComponent(url.password),timezone:'+00:00',dateStrings:true};
@@ -45,6 +45,17 @@ suite('committed aggregate visibility on MariaDB',()=>{
     repository.beforeOwned=async()=>{signal();await resume;};
     return {reached,resume:()=>release()};
   }
+  async function holdAccount(){
+    const lock=await admin.getConnection();
+    await lock.beginTransaction();await lock.query('SELECT id FROM '+database+'.organizer_accounts WHERE id=? FOR UPDATE',[owner]);
+    return lock;
+  }
+  async function waitingOnAccount(){
+    await vi.waitFor(async()=>{
+      const rows=await admin.query('SELECT l.lock_table FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_LOCKS l ON l.lock_id=w.requested_lock_id WHERE l.lock_table=?',['`'+database+'`.`organizer_accounts`']);
+      expect(rows.length).toBeGreaterThan(0);
+    },{timeout:5000,interval:20});
+  }
   beforeAll(async()=>{
     database='tb_consistency_test_'+randomUUID().replaceAll('-','');
     admin=mariadb.createPool({...credentials,multipleStatements:true,connectionLimit:2});
@@ -53,7 +64,7 @@ suite('committed aggregate visibility on MariaDB',()=>{
   });
   beforeEach(async()=>{
     now=new Date('2026-12-28T12:00:00Z');
-    const owner=randomUUID(),session=token();csrf=token();cookie='__Host-tb_session='+session;
+    owner=randomUUID();const session=token();csrf=token();cookie='__Host-tb_session='+session;
     await query("INSERT INTO $DB.organizer_accounts(id,name,email_display,email_normalized,password_hash,status,activated_at,created_at,updated_at) VALUES (?,'Teste',?,?,'synthetic','ACTIVE',?,?,?)",[owner,owner+'@example.test',owner+'@example.test',now,now,now]);
     await query('INSERT INTO $DB.organizer_sessions(id,organizer_id,token_digest,csrf_token,credentials_version,created_at,last_activity_at,expires_at) VALUES (?,?,?,?,1,?,?,?)',[randomUUID(),owner,digestToken(session),csrf,now,now,new Date(now.getTime()+3600000)]);
     repository=new ScheduledRepository(mariadb.createPool({...credentials,database,connectionLimit:5}),()=>now);
@@ -85,5 +96,28 @@ suite('committed aggregate visibility on MariaDB',()=>{
     expect(pool).toMatchObject({revision:4n,conference_status:'CHECKING',current_composition_version:null});
     expect(await query('SELECT version FROM $DB.composition_versions WHERE pool_id=?',[p.id])).toHaveLength(0);
     expect(await query("SELECT id FROM $DB.pool_history WHERE pool_id=? AND action='CONFERENCE_FINALIZED'",[p.id])).toHaveLength(0);
+  });
+  it.each(['idle','absolute'])('rejects session activity when its %s deadline passes while waiting for the account lock',async mode=>{
+    const began=now.getTime();
+    if(mode==='absolute')await query('UPDATE $DB.organizer_sessions SET last_activity_at=? WHERE organizer_id=?',[new Date(began+1500000),owner]);
+    const lock=await holdAccount();
+    const pending=app.inject({method:'POST',url:'/api/v1/auth/session/activity',headers:{origin:config.APP_ORIGIN,cookie,'x-csrf-token':csrf}}).then(r=>r);
+    try{await waitingOnAccount();now=new Date(began+(mode==='idle'?1800000:3600000));await lock.commit();}
+    finally{await lock.rollback();lock.release();}
+    expect((await pending).statusCode).toBe(401);
+    const [s]=await query('SELECT last_activity_at FROM $DB.organizer_sessions WHERE organizer_id=?',[owner]);
+    expect(new Date(String(s.last_activity_at).replace(' ','T')+'Z').getTime()).toBe(began+(mode==='absolute'?1500000:0));
+  });
+  it.each(['ACTIVATION','PASSWORD_RESET'] as const)('does not consume a %s link that expires while waiting for the account lock',async purpose=>{
+    const secret=token(),issued=now.getTime(),expires=new Date(issued+(purpose==='ACTIVATION'?86400000:1800000));
+    await query('UPDATE $DB.organizer_accounts SET '+(purpose==='ACTIVATION'?"status='PENDING_ACTIVATION',activated_at=NULL,activation_generation=1":"reset_generation=1")+' WHERE id=?',[owner]);
+    await query('INSERT INTO $DB.account_action_links(id,organizer_id,purpose,generation,token_digest,issued_at,expires_at) VALUES (?,?,?,1,?,?,?)',[randomUUID(),owner,purpose,digestToken(secret),now,expires]);
+    const lock=await holdAccount();
+    const pending=app.inject({method:'POST',url:'/api/v1/auth/'+(purpose==='ACTIVATION'?'activations':'password-resets'),headers:{origin:config.APP_ORIGIN},payload:{token:secret,...purpose==='PASSWORD_RESET'?{password:'Changed1!',passwordConfirmation:'Changed1!'}:{}}}).then(r=>r);
+    try{await waitingOnAccount();now=expires;await lock.commit();}finally{await lock.rollback();lock.release();}
+    expect((await pending).statusCode).toBe(400);
+    const [link]=await query('SELECT consumed_at FROM $DB.account_action_links WHERE token_digest=?',[digestToken(secret)]);expect(link.consumed_at).toBeNull();
+    const [account]=await query('SELECT status,password_hash,credentials_version FROM $DB.organizer_accounts WHERE id=?',[owner]);
+    expect(account).toMatchObject({status:purpose==='ACTIVATION'?'PENDING_ACTIVATION':'ACTIVE',password_hash:'synthetic',credentials_version:1n});
   });
 });
