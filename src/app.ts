@@ -1,3 +1,5 @@
+import {apportionmentRoutes} from './apportionments-http.js';
+import type {ApportionmentsRepository} from './apportionments.js';
 import Fastify,{LogController} from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { randomUUID,createHmac } from 'node:crypto';
@@ -22,7 +24,7 @@ import type {ConferenceRepository} from './conference.js';
 import {conferenceRoutes} from './conference-http.js';
 
 export const acceptedMessage='Se a solicitação puder ser atendida, enviaremos as instruções ao e-mail informado.';
-type Dependencies={config:Config;repository:ActivationRepository;access?:AccessRepository;pools?:PoolsRepository;participations?:ParticipationsRepository;payments?:PaymentsRepository;conference?:ConferenceRepository;renderReceipt?:(r:Receipt)=>Promise<Buffer>;mailer:Mailer;clock?:()=>Date;hash?:(s:string)=>Promise<string>;verify?:(hash:string,password:string)=>Promise<boolean>;delay?:(ms:number)=>Promise<void>;logging?:boolean};
+type Dependencies={config:Config;repository:ActivationRepository;access?:AccessRepository;pools?:PoolsRepository;participations?:ParticipationsRepository;payments?:PaymentsRepository;conference?:ConferenceRepository;apportionments?:ApportionmentsRepository;renderReceipt?:(r:Receipt)=>Promise<Buffer>;mailer:Mailer;clock?:()=>Date;hash?:(s:string)=>Promise<string>;verify?:(hash:string,password:string)=>Promise<boolean>;delay?:(ms:number)=>Promise<void>;logging?:boolean};
 export async function buildApp(d:Dependencies){
   const clock=d.clock??(()=>new Date()),delay=d.delay??(ms=>wait(ms));
   const hash=d.hash??(password=>argon2.hash(password,{type:argon2.argon2id,memoryCost:65536,timeCost:3,parallelism:1}));
@@ -75,5 +77,6 @@ export async function buildApp(d:Dependencies){
   if(d.participations)await participationRoutes(app,{repository:d.participations,render:d.renderReceipt});
   if(d.payments)await paymentRoutes(app,{repository:d.payments,clock});
   if(d.conference)await conferenceRoutes(app,{repository:d.conference,clock});
+  if(d.apportionments)await apportionmentRoutes(app,{repository:d.apportionments,clock});
   return app;
 }
