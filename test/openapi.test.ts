@@ -48,6 +48,10 @@ describe('OpenAPI conformance gate',()=>{
  it('checks 204 emptiness',()=>{
   const empty={...base,route:'/api/v1/auth/activations',status:204,request:{...base.request,body:{token:'x'.repeat(43)}},body:''};expect(()=>assertExchange(empty)).not.toThrow();expect(()=>assertExchange({...empty,body:'{}'})).toThrow();
  });
+ it('permits anonymous idempotent logout with the required CSRF header',()=>{
+  const x={...base,method:'DELETE',route:'/api/v1/auth/session',status:204,request:{headers:{origin:'https://localhost:9443','x-csrf-token':'inactive-session'},query:{},params:{},body:undefined},headers:{...base.headers,'set-cookie':'__Host-tb_session=; Max-Age=0'},body:''};
+  expect(()=>assertExchange(x)).not.toThrow();expect(()=>assertExchange({...x,request:{...x.request,headers:{origin:'https://localhost:9443'}}})).toThrow();
+ });
  it('checks binary PNG independently of JSON schemas',()=>{
   const x={...base,route:'/api/v1/public/pools/:publicCode/receipts/:receiptId/image',status:200,request:{headers:{origin:'https://localhost:9443','x-receipt-secret':'x'.repeat(43)},query:{},params:{publicCode:id,receiptId:id},body:undefined},headers:{...base.headers,'content-type':'image/png'},body:Buffer.from([137,80,78,71,13,10,26,10])};
   expect(()=>assertExchange(x)).not.toThrow();expect(()=>assertExchange({...x,body:Buffer.from('not PNG')})).toThrow();

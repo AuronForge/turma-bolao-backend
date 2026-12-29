@@ -60,7 +60,8 @@ suite('access transactions on MariaDB',()=>{
     expect((await session('GET',s)).statusCode).toBe(401);expect((await session('DELETE',s)).statusCode).toBe(204);
   });
   it.each(['','__Host-tb_session=bad','__Host-tb_session='+ 'x'.repeat(43),'__Host-tb_session='+ 'x'.repeat(43)+'; __Host-tb_session='+ 'x'.repeat(43)])('rejects absent, malformed, unknown or duplicate cookies',async cookie=>{
-    expect((await session('GET',{cookie})).statusCode).toBe(401);expect((await session('DELETE',{cookie})).statusCode).toBe(204);
+    expect((await session('GET',{cookie})).statusCode).toBe(401);expect((await session('DELETE',{cookie})).statusCode).toBe(403);
+    const out=await session('DELETE',{cookie,csrf:'inactive-session'});expect(out.statusCode).toBe(204);expect(out.headers['set-cookie']).toContain('Max-Age=0');
   });
   it('does not authenticate unknown or pending accounts and commits the fifth failure pause without extending it',async()=>{
     const e=email();for(let i=0;i<4;i++)expect((await send('session',{email:e,password:'wrong'})).statusCode).toBe(401);

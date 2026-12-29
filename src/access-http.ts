@@ -6,6 +6,7 @@ import type {ActivationRepository} from './ports.js';
 import type {MailDispatcher} from './mail.js';
 import {digestToken} from './repository.js';
 import {emailRequest,login,passwordReset} from './validation.js';
+import {AppError} from './errors.js';
 
 type Deps={config:Config;repository:ActivationRepository;access:AccessRepository;dispatcher:MailDispatcher;clock:()=>Date;hash:(s:string)=>Promise<string>;verify:(hash:string,password:string)=>Promise<boolean>;delay:(ms:number)=>Promise<void>;acceptedMessage:string};
 export const sessionCookie=(token:string)=>'__Host-tb_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+(token?'3600':'0');
@@ -31,6 +32,7 @@ export async function accessRoutes(app:FastifyInstance,d:Deps){
   for(const action of ['read','activity','logout'] as const){
     app.route({method:action==='read'?'GET':action==='logout'?'DELETE':'POST',url:'/api/v1/auth/session'+(action==='activity'?'/activity':''),...limits,handler:async(req,reply)=>{
       try{
+        if(action==='logout'&&(typeof req.headers['x-csrf-token']!=='string'||req.headers['x-csrf-token'].length===0))throw new AppError(403,'CSRF_REJECTED','Atualize a página e tente novamente.');
         const view=await d.access.session({digest:cookieDigest(req.headers.cookie),action,csrf:typeof req.headers['x-csrf-token']==='string'?req.headers['x-csrf-token']:undefined,now:d.clock(),requestId:req.id});
         if(action==='logout')return reply.header('set-cookie',sessionCookie('')).code(204).send();
         return {...view,requestId:req.id};

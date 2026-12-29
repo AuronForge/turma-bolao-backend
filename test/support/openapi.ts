@@ -121,7 +121,7 @@ export function assertExchange(x:Exchange):string{
    }
   }
   const security=(op.value.security??documents.get(op.document)!.security) as Node[];
-  if(security.some(v=>'sessionCookie' in v)&&!String(x.request.headers.cookie??'').includes('__Host-tb_session='))throw Error(key+' missing session cookie');
+  if(security.length&&!security.some(v=>Object.keys(v).every(s=>s==='sessionCookie'&&String(x.request.headers.cookie??'').includes('__Host-tb_session='))))throw Error(key+' missing security requirement');
  }
  return key;
 }
