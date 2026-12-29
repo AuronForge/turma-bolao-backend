@@ -52,7 +52,7 @@ suite('committed aggregate visibility on MariaDB',()=>{
   }
   async function waitingOnAccount(){
     await vi.waitFor(async()=>{
-      const rows=await admin.query('SELECT l.lock_table FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_LOCKS l ON l.lock_id=w.requested_lock_id WHERE l.lock_table=?',['`'+database+'`.`organizer_accounts`']);
+      const rows=await admin.query("SELECT trx_id FROM information_schema.INNODB_TRX WHERE trx_state='LOCK WAIT' AND trx_query LIKE ?",['%'+owner+'%']);
       expect(rows.length).toBeGreaterThan(0);
     },{timeout:5000,interval:20});
   }
