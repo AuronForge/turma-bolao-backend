@@ -3,6 +3,7 @@ import mariadb,{type Pool} from 'mariadb';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {MysqlParticipationsRepository} from '../src/participations.js';
+import {MysqlPaymentsRepository} from '../src/payments.js';
 import {digestToken} from '../src/repository.js';
 import {buildApp} from './support/contract-app.js';
 import {loadConfig} from '../src/config.js';
@@ -40,6 +41,9 @@ suite('public participation on MariaDB',()=>{
  });
  it.each(['LOTOFACIL','QUINA'] as const)('applies exact modality boundaries for %s',async modality=>{const p=await make({modality});for(const invalid of [{numbers:[1,2,3,4,5,6]},{numbers:Array.from({length:modalities[modality].count},(_,n)=>n===0?modalities[modality].max+1:n)}])expect((await submit(p.publicCode,{...body(1,modality),games:[invalid]})).statusCode).toBe(422);});
  it('resolves uppercase UUIDs from printed receipts without changing their stored identity',async()=>{
+  await app.close();
+  const payments=new MysqlPaymentsRepository(mariadb.createPool({...credentials,database,connectionLimit:5}),()=>now);
+  app=await buildApp({config,repository:payments,access:payments,pools:payments,participations:payments,payments,clock:()=>now,hash:async()=>'synthetic',verify:async()=>false,delay:async()=>{},mailer:{send:async()=>{}}});
   const p=await make(),created=await submit(p.publicCode.toUpperCase());expect(created.statusCode).toBe(201);
   const id=created.json().id,privateView=await manage('GET','/'+p.id.toUpperCase()+'/participations/'+id.toUpperCase());
   expect(privateView.statusCode).toBe(200);expect(privateView.json().receipt.id).toBe(id);
