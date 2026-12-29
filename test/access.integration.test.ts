@@ -28,7 +28,7 @@ suite('access transactions on MariaDB',()=>{
   beforeEach(async()=>{
     now=new Date('2026-12-27T12:00:00Z');delivered=[];failMail=false;
     pool=mariadb.createPool({...credentials,database,connectionLimit:5});
-    const repository=new MysqlAccessRepository(pool);
+    const repository=new MysqlAccessRepository(pool,()=>now);
     app=await buildApp({config,repository,access:repository,clock:()=>now,hash:async p=>'stored:'+p,verify:async(h,p)=>h==='stored:'+p,delay:async()=>{},mailer:{async send(e,t,purpose){if(failMail)throw new Error('synthetic SMTP fault');delivered.push({email:e,token:t,purpose});}}});
   });
   afterEach(async()=>{await app.close();});
@@ -122,7 +122,7 @@ suite('access transactions on MariaDB',()=>{
     await enter(e);now=new Date(now.getTime()+60000);failMail=false;const token=await link(e);expect((await reset(token)).statusCode).toBe(204);
   });
   it('rejects a previously verified credential snapshot after a concurrent password/version change',async()=>{
-    const e=await active(),repository=new MysqlAccessRepository(pool),snapshot=await repository.credentials(e);
+    const e=await active(),repository=new MysqlAccessRepository(pool,()=>now),snapshot=await repository.credentials(e);
     await query("UPDATE $DB.organizer_accounts SET password_hash='stored:Changed1!',credentials_version=credentials_version+1 WHERE email_normalized=?",[e]);
     await expect(repository.login({email:e,snapshot,verified:true,now,requestId:'race',addressKey:Buffer.alloc(32,2),tokenDigest:Buffer.alloc(32,1),csrfToken:'x'.repeat(43)})).rejects.toMatchObject({status:401});
     expect((await query('SELECT s.id FROM $DB.organizer_sessions s JOIN $DB.organizer_accounts a ON a.id=s.organizer_id WHERE a.email_normalized=?',[e]))).toHaveLength(0);

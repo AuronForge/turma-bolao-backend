@@ -55,3 +55,7 @@ A API privada finaliza conferências somente com envios encerrados e todos os co
 ## Publicação de imagens
 
 O [gate de schema e API](docs/ci-gates.md) aguarda as duas validações no mesmo workflow antes de publicar a imagem privada. A revisão dos demais critérios do TB-EN-004 permanece no discovery.
+
+## Revisão de contratos e dados (TB-EN-001)
+
+O [protocolo de consistência](docs/consistency.md) registra a relação entre autorização, bloqueio do bolão, visibilidade dos dados confirmados, relógio após esperas e rollback. Os testes de regressão usam MariaDB real; a revisão cruzada das nove jornadas fica registrada no discovery. A preparação de homologação/produção permanece nos habilitadores operacionais.
