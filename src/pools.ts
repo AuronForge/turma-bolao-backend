@@ -34,7 +34,7 @@ export function configuration(row:Row):PoolConfiguration{
   }
   return result as PoolConfiguration;
 }
-function detail(row:Row):PoolDetail{return {id:row.id,publicCode:row.public_code,configuration:configuration(row),entryStatus:row.entry_status,conferenceStatus:row.conference_status,revision:Number(row.revision),latestCompositionVersion:Number(row.composition_counter)||null,currentCompositionVersion:row.current_composition_version===null?null:Number(row.current_composition_version),currentApportionmentId:row.current_apportionment_id,createdAt:iso(row.created_at),updatedAt:iso(row.updated_at)};}
+export function detail(row:Row):PoolDetail{return {id:row.id,publicCode:row.public_code,configuration:configuration(row),entryStatus:row.entry_status,conferenceStatus:row.conference_status,revision:Number(row.revision),latestCompositionVersion:Number(row.composition_counter)||null,currentCompositionVersion:row.current_composition_version===null?null:Number(row.current_composition_version),currentApportionmentId:row.current_apportionment_id,createdAt:iso(row.created_at),updatedAt:iso(row.updated_at)};}
 export const poolEtag=(p:PoolDetail)=>'"'+createHash('sha256').update(JSON.stringify(p)).digest('hex')+'"';
 const cursorSchema=z.strictObject({scope:z.string(),value:z.string(),id:z.uuid()});
 function cursor(input:string|undefined,scope:string,history=false){

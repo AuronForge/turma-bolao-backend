@@ -43,3 +43,7 @@ Consulte [Migrações e testes](docs/migrations.md) para aplicar a estrutura em 
 - `hotfix/<id>-<descricao>`: correções urgentes, quando necessárias.
 
 O fluxo usa merge commit em todos os PRs; trabalho novo parte de `develop` e atualiza o PR aberto da mesma história. Consulte [CONTRIBUTING.md](CONTRIBUTING.md) e [docs/README.md](docs/README.md).
+
+## Conferência e composições (TB-US-008)
+
+A API privada finaliza conferências somente com envios encerrados e todos os comprovantes resolvidos. Cada finalização cria um snapshot completo e numerado; cancelados explicam exclusões sem gerar elegibilidade/peso. Reabertura explícita preserva versões, invalida apuração vigente e não reabre envios. Consultas privadas leem as versões congeladas. Veja [Contrato e validação](docs/conference.md). Apuração financeira permanece na TB-US-009.
