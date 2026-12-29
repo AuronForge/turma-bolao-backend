@@ -41,7 +41,7 @@ Em runtime, o relógio padrão é o do servidor; testes injetam o mesmo relógio
 
 `test/consistency.integration.test.ts` usa MariaDB real e rotas HTTP com validação OpenAPI. Uma barreira de agendamento após as leituras reais de sessão permite um envio público confirmar antes do bloqueio privado do bolão. Ela não substitui SQL, autorização ou transações. Os casos verificam lista, histórico e recusa de finalização com pendente, preservando revisão/estado e ausência de snapshot/histórico parcial.
 
-Os casos de expiração mantêm a conta bloqueada por outra conexão e aguardam a transação correspondente em LOCK WAIT no INNODB_TRX antes de avançar o relógio. Validam os limites de inatividade e absoluto e os dois tipos de link, sem depender de um sleep para ordenar transações. Essa introspecção pertence exclusivamente ao teste com banco descartável e usuário de CI; a aplicação não precisa de permissão para consultar essas tabelas de diagnóstico.
+Os casos de expiração mantêm a conta bloqueada por outra conexão. O teste sinaliza o envio da leitura FOR UPDATE real e então avança o relógio antes de liberar a conta. As queries continuam sendo executadas pelo conector real; a instrumentação somente determina a ordem de agendamento, sem substituir resultados. Validam os limites de inatividade e absoluto e os dois tipos de link, sem depender de sleeps ou das tabelas de diagnóstico do servidor.
 
 As suítes existentes continuam cobrindo isolamento, conflitos ETag/revisão, idempotência concorrente, falhas por trigger, versões imutáveis e cálculo em inteiros. O workflow API exige schema e verificação aprovados antes da imagem.
 

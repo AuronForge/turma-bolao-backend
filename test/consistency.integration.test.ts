@@ -1,4 +1,4 @@
-import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import mariadb,{type Pool,type PoolConnection} from 'mariadb';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -12,6 +12,23 @@ import {buildApp} from './support/contract-app.js';
 // All authorization, SQL, transactions and concurrent public writes remain real.
 class ScheduledRepository extends MysqlApportionmentsRepository {
   beforeOwned:(()=>Promise<void>)|null=null;
+  accountQueryReached:(()=>void)|null=null;
+  protected override async transaction<T>(fn:(c:PoolConnection)=>Promise<T>):Promise<T>{
+    return super.transaction(async c=>{
+      const traced=new Proxy(c,{get:(target,key)=>{
+        if(key==='query')return (sql:string,values?:unknown[])=>{
+          const pending=target.query(sql,values);
+          if(sql.startsWith('SELECT ')&&sql.includes('FROM organizer_accounts')&&sql.endsWith('FOR UPDATE')){
+            const reached=this.accountQueryReached;this.accountQueryReached=null;reached?.();
+          }
+          return pending;
+        };
+        const value=Reflect.get(target,key) as unknown;
+        return typeof value==='function'?value.bind(target):value;
+      }});
+      return fn(traced);
+    });
+  }
   protected override async owned(c:PoolConnection,owner:string,id:string,i:Auth){
     const pause=this.beforeOwned;this.beforeOwned=null;
     if(pause)await pause();
@@ -48,13 +65,8 @@ suite('committed aggregate visibility on MariaDB',()=>{
   async function holdAccount(){
     const lock=await admin.getConnection();
     await lock.beginTransaction();await lock.query('SELECT id FROM '+database+'.organizer_accounts WHERE id=? FOR UPDATE',[owner]);
-    return lock;
-  }
-  async function waitingOnAccount(){
-    await vi.waitFor(async()=>{
-      const rows=await admin.query("SELECT trx_id FROM information_schema.INNODB_TRX WHERE trx_state='LOCK WAIT' AND trx_query LIKE ?",['%'+owner+'%']);
-      expect(rows.length).toBeGreaterThan(0);
-    },{timeout:5000,interval:20});
+    const reached=new Promise<void>(resolve=>{repository.accountQueryReached=resolve;});
+    return {lock,reached};
   }
   beforeAll(async()=>{
     database='tb_consistency_test_'+randomUUID().replaceAll('-','');
@@ -100,9 +112,9 @@ suite('committed aggregate visibility on MariaDB',()=>{
   it.each(['idle','absolute'])('rejects session activity when its %s deadline passes while waiting for the account lock',async mode=>{
     const began=now.getTime();
     if(mode==='absolute')await query('UPDATE $DB.organizer_sessions SET last_activity_at=? WHERE organizer_id=?',[new Date(began+1500000),owner]);
-    const lock=await holdAccount();
+    const {lock,reached}=await holdAccount();
     const pending=app.inject({method:'POST',url:'/api/v1/auth/session/activity',headers:{origin:config.APP_ORIGIN,cookie,'x-csrf-token':csrf}}).then(r=>r);
-    try{await waitingOnAccount();now=new Date(began+(mode==='idle'?1800000:3600000));await lock.commit();}
+    try{await reached;now=new Date(began+(mode==='idle'?1800000:3600000));await lock.commit();}
     finally{await lock.rollback();lock.release();}
     expect((await pending).statusCode).toBe(401);
     const [s]=await query('SELECT last_activity_at FROM $DB.organizer_sessions WHERE organizer_id=?',[owner]);
@@ -112,9 +124,9 @@ suite('committed aggregate visibility on MariaDB',()=>{
     const secret=token(),issued=now.getTime(),expires=new Date(issued+(purpose==='ACTIVATION'?86400000:1800000));
     await query('UPDATE $DB.organizer_accounts SET '+(purpose==='ACTIVATION'?"status='PENDING_ACTIVATION',activated_at=NULL,activation_generation=1":"reset_generation=1")+' WHERE id=?',[owner]);
     await query('INSERT INTO $DB.account_action_links(id,organizer_id,purpose,generation,token_digest,issued_at,expires_at) VALUES (?,?,?,1,?,?,?)',[randomUUID(),owner,purpose,digestToken(secret),now,expires]);
-    const lock=await holdAccount();
+    const {lock,reached}=await holdAccount();
     const pending=app.inject({method:'POST',url:'/api/v1/auth/'+(purpose==='ACTIVATION'?'activations':'password-resets'),headers:{origin:config.APP_ORIGIN},payload:{token:secret,...purpose==='PASSWORD_RESET'?{password:'Changed1!',passwordConfirmation:'Changed1!'}:{}}}).then(r=>r);
-    try{await waitingOnAccount();now=expires;await lock.commit();}finally{await lock.rollback();lock.release();}
+    try{await reached;now=expires;await lock.commit();}finally{await lock.rollback();lock.release();}
     expect((await pending).statusCode).toBe(400);
     const [link]=await query('SELECT consumed_at FROM $DB.account_action_links WHERE token_digest=?',[digestToken(secret)]);expect(link.consumed_at).toBeNull();
     const [account]=await query('SELECT status,password_hash,credentials_version FROM $DB.organizer_accounts WHERE id=?',[owner]);
