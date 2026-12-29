@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:integration": "RUN_DB_TESTS=1 vitest run test/mysql.integration.test.ts"
+    "test:integration": "RUN_DB_TESTS=1 vitest run test/mysql.integration.test.ts",
+    "test:contract": "node scripts/test-contract.mjs"
   },
   "dependencies": {
     "@fastify/rate-limit": "11.3.1",
@@ -34,6 +35,8 @@
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "ajv": "8.21.0",
+    "ajv-formats": "3.0.1"
   }
 }

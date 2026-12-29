@@ -4,7 +4,7 @@ import {randomUUID,randomBytes} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {MysqlPoolsRepository} from '../src/pools.js';
 import {digestToken} from '../src/repository.js';
-import {buildApp} from '../src/app.js';
+import {buildApp} from './support/contract-app.js';
 import {loadConfig} from '../src/config.js';
 const suite=process.env.RUN_DB_TESTS==='1'?describe:describe.skip;
 suite('pool configuration on MariaDB',()=>{

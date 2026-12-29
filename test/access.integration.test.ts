@@ -3,7 +3,7 @@ import mariadb,{type Pool} from 'mariadb';
 import {randomUUID} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {MysqlAccessRepository} from '../src/access.js';
-import {buildApp} from '../src/app.js';
+import {buildApp} from './support/contract-app.js';
 import {loadConfig} from '../src/config.js';
 const suite=process.env.RUN_DB_TESTS==='1'?describe:describe.skip;
 suite('access transactions on MariaDB',()=>{

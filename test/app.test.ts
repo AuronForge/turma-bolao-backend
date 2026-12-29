@@ -1,5 +1,5 @@
 import {afterEach,describe,it,expect,vi} from 'vitest';
-import {buildApp,acceptedMessage} from '../src/app.js';
+import {buildApp,acceptedMessage} from './support/contract-app.js';
 import {loadConfig} from '../src/config.js';
 import {AppError,invalidLink} from '../src/errors.js';
 import type {ActivationRepository,Mailer} from '../src/ports.js';

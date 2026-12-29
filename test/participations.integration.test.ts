@@ -4,7 +4,7 @@ import {randomUUID,randomBytes} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {MysqlParticipationsRepository} from '../src/participations.js';
 import {digestToken} from '../src/repository.js';
-import {buildApp} from '../src/app.js';
+import {buildApp} from './support/contract-app.js';
 import {loadConfig} from '../src/config.js';
 import {renderReceipt} from '../src/receipt-image.js';
 import {modalities} from '../src/participation-validation.js';
