@@ -26,7 +26,7 @@ export const emptyAction=z.strictObject({});
 export type PoolConfiguration=z.infer<typeof poolConfiguration>;
 export const poolPatch=poolConfiguration.refine(v=>Object.keys(v).length>0,'Informe ao menos um campo para alterar.');
 export const pageQuery=z.strictObject({limit:z.coerce.number().int().min(1).max(100).default(20),cursor:z.string().min(1).max(512).optional()});
-export const poolId=z.uuid();
+export const poolId=z.uuid().transform(value=>value.toLowerCase());
 export function checkDeadlines(c:PoolConfiguration){
   if((c.submissionDeadline&&c.paymentDeadline&&Date.parse(c.submissionDeadline)>Date.parse(c.paymentDeadline)) || (c.paymentDeadline&&c.drawAt&&Date.parse(c.paymentDeadline)>=Date.parse(c.drawAt)))throw new AppError(422,'INVALID_DEADLINES','Os prazos devem respeitar: envios até o pagamento, e pagamento antes do sorteio.');
 }

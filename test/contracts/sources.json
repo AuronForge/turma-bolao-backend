@@ -1,0 +1,16 @@
+[
+  {
+    "file": "openapi-acesso.json",
+    "repository": "AuronForge/turma-bolao-discovery",
+    "commit": "12c3c0593010ba8b7f5767e5b89b46ac79b37f4c",
+    "path": "docs/api/openapi-acesso.json",
+    "sha256": "702e4a05e89f0efe2dd26eaeb5922a48bc0837d94fb0df7d0ede3277de8d4804"
+  },
+  {
+    "file": "openapi-dominio.json",
+    "repository": "AuronForge/turma-bolao-discovery",
+    "commit": "6a6878d74355622d6e29adff65a7fce1d02dcb0c",
+    "path": "docs/api/openapi-dominio.json",
+    "sha256": "b3b8c5abc23f8ab12502b3486a695c52da59f0dd72bda496d1a45a51fb3890ee"
+  }
+]

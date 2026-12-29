@@ -29,3 +29,10 @@
 - Publicação de imagem depende de schema e verify no mesmo workflow API.
 - Schema reutilizável no mesmo commit, preservando a execução manual e os testes existentes.
 - Prova controlada de falha antes da validação positiva; nenhuma migração adicional no diff final.
+# Validação OpenAPI — TB-EN-005
+
+- Gate das trocas HTTP contra os dois contratos congelados, com cobertura por operação e controles negativos.
+- Cabeçalho CSRF obrigatório também na saída idempotente, conforme o contrato.
+
+
+- Identificador do PNG em maiúsculas para leitura e parâmetros UUID normalizados, sem alterar a identidade persistida.

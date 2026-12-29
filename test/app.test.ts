@@ -1,5 +1,5 @@
 import {afterEach,describe,it,expect,vi} from 'vitest';
-import {buildApp,acceptedMessage} from '../src/app.js';
+import {buildApp,acceptedMessage} from './support/contract-app.js';
 import {loadConfig} from '../src/config.js';
 import {AppError,invalidLink} from '../src/errors.js';
 import type {ActivationRepository,Mailer} from '../src/ports.js';
@@ -7,6 +7,7 @@ import {registration} from '../src/validation.js';
 import {smtpMailer,MailDispatcher} from '../src/mail.js';
 import nodemailer from 'nodemailer';
 import argon2 from 'argon2';
+import type {AccessRepository} from '../src/access.js';
 const config=loadConfig({APP_ORIGIN:'https://localhost:9443',DATABASE_URL:'mysql://test:synthetic@localhost/test',ADDRESS_KEY_SECRET:'a'.repeat(64),SMTP_HOST:'mailpit'});
 const body={name:' Ana ',email:' Ana+grupo@Example.test ',password:'Abcdef1!',passwordConfirmation:'Abcdef1!'};
 const headers={origin:config.APP_ORIGIN};
@@ -100,6 +101,20 @@ describe('registration HTTP contract',()=>{
     const repo=repository();const app=await buildApp({config,repository:repo,mailer:{send:async()=>{}}});apps.push(app);
     const r=await app.inject({method:'POST',url:'/api/v1/auth/registrations',headers,payload:body});expect(r.statusCode).toBe(202);
     const hash=repo.request.mock.calls[0][0].passwordHash!;expect(hash.startsWith('$argon2id$')).toBe(true);expect(await argon2.verify(hash,body.password)).toBe(true);
+  });
+});
+describe('logout contract and session transport limits',()=>{
+  function access():AccessRepository{return {credentials:async()=>null,login:async()=>{throw Error('unused');},reset:async()=>{},session:async i=>i.action==='logout'?null:{organizer:{id:'12345678-1234-4234-8234-123456789abc',name:'Teste',email:'teste@example.test'},csrfToken:'c'.repeat(43),expiresAt:'2026-12-29T13:00:00.000Z',idleExpiresAt:'2026-12-29T12:30:00.000Z'}};}
+  it('requires a nonempty CSRF header even for inactive logout, while preserving idempotence',async()=>{
+    const a=access(),session=vi.spyOn(a,'session');const {app}=await setup({access:a});
+    for(const value of [undefined,'']){const r=await app.inject({method:'DELETE',url:'/api/v1/auth/session',headers:{...headers,...value!==undefined?{'x-csrf-token':value}:{}}});expect(r.statusCode).toBe(403);expect(r.json().code).toBe('CSRF_REJECTED');}
+    expect(session).not.toHaveBeenCalled();
+    for(let i=0;i<2;i++){const r=await app.inject({method:'DELETE',url:'/api/v1/auth/session',headers:{...headers,'x-csrf-token':'inactive-session'}});expect(r.statusCode).toBe(204);expect(r.headers['set-cookie']).toContain('Max-Age=0');}
+  });
+  it.each(['GET','DELETE'] as const)('documents and enforces the IP limit on %s session',async method=>{
+    const {app}=await setup({access:access()});let last;
+    for(let i=0;i<31;i++)last=await app.inject({method,url:'/api/v1/auth/session',headers:{...headers,cookie:'__Host-tb_session='+'x'.repeat(43),'x-csrf-token':'inactive-session'}});
+    expect(last!.statusCode).toBe(429);expect(last!.headers['retry-after']).toBeTruthy();
   });
 });
 describe('configuration and SMTP',()=>{
