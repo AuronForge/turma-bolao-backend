@@ -14,3 +14,7 @@ Solução iniciada do zero, com repositórios separados de backend, frontend, in
 [Resultado manual, demonstrativo e histórico](apportionments.md) completam as três operações restantes do domínio. Cálculo exato sobre a composição vigente, correções preservadas e invalidação por reabertura; pagamentos e comunicação manuais.
 
 - [Gates de schema/API — TB-EN-004](ci-gates.md): dependências de publicação, prova negativa/positiva e checks emitidos.
+# Validação do contrato
+
+[Conformidade OpenAPI](openapi-conformance.md) registra o gate das 31 operações, os 47 schemas, as evidências e seus limites.
+
