@@ -28,7 +28,7 @@ suite('activation transactions on MariaDB',()=>{
   beforeEach(async()=>{
     now=new Date('2026-12-27T12:00:00Z');delivered=[];failMail=false;
     pool=mariadb.createPool({...credentials,database,connectionLimit:5});
-    app=await buildApp({config,repository:new MysqlActivationRepository(pool),clock:()=>now,hash:async()=> 'synthetic-not-for-login',delay:async()=>{},mailer:{async send(e,t){if(failMail)throw new Error('synthetic SMTP fault');delivered.push({email:e,token:t});}}});
+    app=await buildApp({config,repository:new MysqlActivationRepository(pool,()=>now),clock:()=>now,hash:async()=> 'synthetic-not-for-login',delay:async()=>{},mailer:{async send(e,t){if(failMail)throw new Error('synthetic SMTP fault');delivered.push({email:e,token:t});}}});
   });
   afterEach(async()=>{await app.close();});
   afterAll(async()=>{await admin.query('DROP DATABASE '+database);await admin.end();});

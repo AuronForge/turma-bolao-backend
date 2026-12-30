@@ -24,12 +24,14 @@ export class MysqlAccessRepository extends MysqlActivationRepository implements 
     const result=await this.transaction(async c=>{
       await c.query("INSERT INTO auth_rate_subjects(id,purpose,address_key,updated_at) VALUES (?,'LOGIN',?,?) ON DUPLICATE KEY UPDATE id=id",[randomUUID(),i.addressKey,i.now]);
       const [subject]=await c.query<{id:string;blocked_until:string|null}[]>("SELECT id,blocked_until FROM auth_rate_subjects WHERE purpose='LOGIN' AND address_key=? FOR UPDATE",[i.addressKey]);
+      i.now=this.repositoryClock();
       if(subject.blocked_until && i.now.getTime()<date(subject.blocked_until))return {error:new AppError(429,'RATE_LIMITED','Aguarde antes de tentar novamente.',undefined,Math.ceil((date(subject.blocked_until)-i.now.getTime())/1000))};
       if(subject.blocked_until){
         await c.query('DELETE FROM auth_rate_events WHERE subject_id=?',[subject.id]);
         await c.query('UPDATE auth_rate_subjects SET blocked_until=NULL,reset_window_at=?,updated_at=? WHERE id=?',[i.now,i.now,subject.id]);
       }
       const account=(await c.query<(Credential&Identity)[]>('SELECT id,name,email_normalized,status,password_hash,credentials_version FROM organizer_accounts WHERE email_normalized=? FOR UPDATE',[i.email]))[0];
+      i.now=this.repositoryClock();
       if(!i.verified || !i.snapshot || !account || account.status!=='ACTIVE' || account.password_hash!==i.snapshot.password_hash || BigInt(account.credentials_version)!==BigInt(i.snapshot.credentials_version)){
         const cutoff=new Date(i.now.getTime()-900000);
         await c.query('DELETE FROM auth_rate_events WHERE subject_id=? AND occurred_at<=?',[subject.id,cutoff]);
@@ -57,6 +59,7 @@ export class MysqlAccessRepository extends MysqlActivationRepository implements 
         account=(await c.query<Identity[]>('SELECT id,name,email_normalized,status,credentials_version FROM organizer_accounts WHERE id=? FOR UPDATE',[candidate.organizer_id]))[0];
         s=(await c.query<Session[]>('SELECT id,csrf_token,credentials_version,expires_at,last_activity_at,revoked_at FROM organizer_sessions WHERE token_digest=? FOR UPDATE',[i.digest]))[0];
       }
+      i.now=this.repositoryClock();
       if(!account || !s || account.status!=='ACTIVE' || s.revoked_at!==null || BigInt(s.credentials_version)!==BigInt(account.credentials_version) || i.now.getTime()>=date(s.expires_at) || i.now.getTime()>=date(s.last_activity_at)+1800000){
         if(i.action==='logout')return null;
         throw required();
@@ -88,6 +91,7 @@ export class MysqlAccessRepository extends MysqlActivationRepository implements 
       if(!candidate)throw invalidLink();
       const [account]=await c.query<{id:string;status:string;reset_generation:bigint}[]>('SELECT id,status,reset_generation FROM organizer_accounts WHERE id=? FOR UPDATE',[candidate.organizer_id]);
       const [link]=await c.query<{id:string;generation:bigint;expires_at:string;consumed_at:string|null}[]>("SELECT id,generation,expires_at,consumed_at FROM account_action_links WHERE token_digest=? AND purpose='PASSWORD_RESET' FOR UPDATE",[digest]);
+      now=this.repositoryClock();
       if(!link || account.status!=='ACTIVE' || link.consumed_at!==null || BigInt(link.generation)!==BigInt(account.reset_generation) || now.getTime()>=date(link.expires_at))throw invalidLink();
       await c.query('UPDATE organizer_accounts SET password_hash=?,credentials_version=credentials_version+1,updated_at=? WHERE id=?',[passwordHash,now,account.id]);
       await c.query('UPDATE account_action_links SET consumed_at=? WHERE id=?',[now,link.id]);

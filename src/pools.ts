@@ -48,7 +48,7 @@ function cursor(input:string|undefined,scope:string,history=false){
 }
 const nextCursor=(scope:string,value:string,id:string)=>Buffer.from(JSON.stringify({scope,value,id})).toString('base64url');
 export class MysqlPoolsRepository extends MysqlAccessRepository implements PoolsRepository {
-  constructor(pool:Pool,protected readonly domainClock:()=>Date=()=>new Date()){super(pool);}
+  constructor(pool:Pool,protected readonly domainClock:()=>Date=()=>new Date()){super(pool,domainClock);}
   protected async authorized<T>(i:Auth,write:boolean,operation:(c:PoolConnection,owner:string)=>Promise<T|AppError>):Promise<T>{
     const result=await this.transaction(async c=>{
       i.now=this.domainClock();

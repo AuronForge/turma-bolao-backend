@@ -1,6 +1,6 @@
 # Migrações iniciais — TB-EN-001
 
-As duas migrações criam as sete tabelas de acesso e as 16 tabelas do domínio propostas no [discovery consolidado](https://github.com/AuronForge/turma-bolao-discovery). A entrega de schema estabelece a estrutura do banco. O cadastro e a ativação em runtime estão documentados em [TB-US-001](registration.md); sessões e regras de bolões continuam nas próximas histórias.
+As duas migrações criam as sete tabelas de acesso e as 16 tabelas do domínio propostas no [discovery consolidado](https://github.com/AuronForge/turma-bolao-discovery). A entrega de schema estabelece a estrutura do banco. As nove histórias funcionais já têm runtime integrado; a revisão do protocolo transacional e de sua relação com as constraints está em [consistência](consistency.md).
 
 ## Ferramenta e aplicação local
 
@@ -36,7 +36,7 @@ Não incluir DATABASE_URL real no comando versionado ou em logs. Usar configura�
 - Prazos absolutos dos links/sessões, estados válidos e motivo obrigatório no cancelamento.
 - Uma apuração CURRENT por bolão, parcelas vinculadas a membros da composição e classificação restrita a jogos incluídos.
 
-O backend ainda precisa validar modalidade/dezenas, normalizar contatos, aplicar autenticação/propriedade, preservar imutabilidade dos snapshots, controlar concorrência e gravar mudança/histórico atomicamente. O DDL não substitui esses serviços nem calcula o rateio.
+O runtime valida modalidade/dezenas, normaliza contatos, aplica autenticação/propriedade, preserva snapshots e grava mudança/histórico atomicamente sob bloqueios explícitos. Essas garantias têm testes de integração; o DDL fornece FKs, unicidades e checks complementares, sem substituir os serviços ou calcular o rateio.
 
 ## Reversão e falhas
 
@@ -54,7 +54,7 @@ Por padrão utiliza `mariadb --batch --skip-column-names`; conexão/credenciais 
 
 Os casos exercitam integridade, escopo, reservas, versões, expiração, rollback e reversão do DDL. Não são testes HTTP, autenticação ou concorrência da aplicação. Fixtures não geram contas utilizáveis nem dados reais.
 
-O workflow Schema executa os testes na imagem MariaDB 11.4.14 e verifica dbmate aplicar/repetir/reverter/reaplicar. É o primeiro check executável do backend; ainda faltam os demais gates de código previstos no discovery.
+O workflow Schema executa os testes na imagem MariaDB 11.4.14 e verifica dbmate aplicar/repetir/reverter/reaplicar. O workflow API também exige lint, tipos, testes HTTP/SQL, cobertura, conformidade OpenAPI e build antes de publicar a imagem. Proteções de branches, promoção e validação dos ambientes continuam nos respectivos habilitadores.
 
 ## Referências
 
