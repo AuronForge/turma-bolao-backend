@@ -1,13 +1,12 @@
-"""Exercise the exact secret-bearing inline script with synthetic credentials only."""
+"""Exercise the operator credential check with synthetic credentials and no network."""
 import json
 import os
 from pathlib import Path
 import subprocess
-import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOW = ROOT / ".github/workflows/brevo.yml"
+SCRIPT = ROOT / "scripts/check-brevo.mjs"
 KEY = "synthetic-private-value"
 PRIVATE = "account-and-provider-private-data"
 
@@ -15,14 +14,13 @@ PRIVATE = "account-and-provider-private-data"
 class BrevoDiagnostics(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        workflow = WORKFLOW.read_text()
-        cls.script = textwrap.dedent(
-            workflow.split("node --input-type=module <<'JS'\n", 1)[1].split("\n          JS", 1)[0]
-        )
+        cls.script = SCRIPT.read_text()
 
-    def run_script(self, scenario, key=KEY):
+    def run_script(self, scenario, key=KEY, github_actions=False):
         # No child inherits a real credential; fetch is replaced before script execution.
         env = {name: os.environ[name] for name in ("PATH", "SYSTEMROOT") if name in os.environ}
+        if github_actions:
+            env["GITHUB_ACTIONS"] = "true"
         if key is not None:
             env["BREVO_API_KEY"] = key
         prelude = """
@@ -68,6 +66,12 @@ process.on('exit', () => {
         self.assertNotIn("AssertionError", output)
         self.assertNotIn("body must not be read", output)
         return result.returncode, output
+
+    def test_real_check_refuses_github_actions_before_reading_key_or_fetching(self):
+        code, output = self.run_script({"noFetch": True}, github_actions=True)
+        self.assertEqual(code, 1)
+        self.assertIn("máquina ou no servidor autorizado", output)
+        self.assertNotIn("HTTP", output)
 
     def test_only_200_approves_and_error_bodies_are_not_read(self):
         for status in (200, 201, 204, 301, 400, 401, 403, 429, 500, 503):
