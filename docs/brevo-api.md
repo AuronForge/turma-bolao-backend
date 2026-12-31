@@ -12,9 +12,11 @@ No repositório **AuronForge/turma-bolao-backend**:
 
 Use a chave de API que acompanha o cabeçalho `api-key`; chaves SMTP são diferentes. O segredo não deve ser cadastrado como uma variável comum. Ele é lido como variável de ambiente apenas na etapa autorizada do workflow.
 
-O arquivo `.github/workflows/brevo.yml` tem acionamento manual, permissão somente de leitura do repositório e só executa na branch main. Ele faz somente `GET /v3/account`, descarta o conteúdo retornado e mostra sucesso/falha sem exibir chave ou dados da conta. Não envia mensagens nem testa entrega. Uma chave sem permissão de consultar a conta também pode reprovar essa verificação.
+O arquivo `.github/workflows/brevo.yml` tem permissão somente de leitura do repositório. A consulta administrativa executa após um merge na develop protegida que altere esse arquivo, sem gatilho de pull_request, checkout do código ou envio de e-mail. O acionamento manual permanece restrito à main, quando o workflow chegar à branch padrão. Ele faz somente `GET /v3/account`, descarta o conteúdo retornado e mostra sucesso/falha sem exibir chave ou dados da conta. Não envia mensagens nem testa entrega. Uma chave sem permissão de consultar a conta também pode reprovar essa verificação.
 
-Depois que esse workflow chegar à **main**, seguindo feature → develop → release → main, abra **Actions → Validate Brevo API credential → Run workflow**, selecionando main. O GitHub exige o arquivo na branch padrão para disponibilizar workflow_dispatch. Não execute código de uma branch de PR com essa credencial.
+Para validar a chave agora, revise e integre o PR de configuração na **develop** por merge commit. A execução **Validate Brevo API credential** será iniciada automaticamente pelo push do merge; confira o job **authentication** em Actions. A mensagem de aprovação confirma apenas a consulta autenticada. Se precisar corrigir o Secret, salve o novo valor no GitHub e use **Re-run jobs** nessa execução.
+
+Isso não exige promover o backend à main ou publicar ambientes. Mais adiante, seguindo feature → develop → release → main, o workflow também poderá ser acionado por **Actions → Validate Brevo API credential → Run workflow**, selecionando main. O GitHub exige o arquivo na branch padrão para disponibilizar workflow_dispatch. A credencial nunca é disponibilizada a código de PR; a chave fica somente no env da etapa administrativa de leitura.
 
 Não são necessários login ou senha SMTP ao escolher a API. A autenticação real só poderá ser conferida depois de o responsável cadastrar a chave; nenhum valor foi recebido ou utilizado durante a implementação.
 

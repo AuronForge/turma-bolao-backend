@@ -1,11 +1,18 @@
 name: Validate Brevo API credential
 on:
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/brevo.yml
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   authentication:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'AuronForge/turma-bolao-backend' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
