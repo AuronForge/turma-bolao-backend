@@ -10,24 +10,41 @@ No repositório **AuronForge/turma-bolao-backend**:
 2. Escolha **New repository secret**.
 3. Nome: **BREVO_API_KEY**. Valor: sua chave de API da Brevo. Salve diretamente nessa tela.
 
-Use a chave de API que acompanha o cabeçalho `api-key`; chaves SMTP são diferentes. O segredo não deve ser cadastrado como uma variável comum. Ele é lido como variável de ambiente apenas na etapa autorizada do workflow.
+Use a chave de API que acompanha o cabeçalho `api-key`; chaves SMTP são diferentes. O segredo não deve ser cadastrado como uma variável comum. A futura automação autorizada de implantação deverá usá-lo somente na etapa que injeta a credencial no backend em execução.
 
-O arquivo `.github/workflows/brevo.yml` tem permissão somente de leitura do repositório. A consulta administrativa executa após um merge na develop protegida que altere esse arquivo, sem gatilho de pull_request, checkout do código ou envio de e-mail. O acionamento manual permanece restrito à main, quando o workflow chegar à branch padrão. Ele faz somente `GET /v3/account`, descarta o conteúdo retornado e mostra sucesso/falha com status HTTP ou categoria de rede sem exibir chave ou dados da conta. Não envia mensagens nem testa entrega. Uma chave sem permissão de consultar a conta também pode reprovar essa verificação.
+## Validar a chave de uma origem autorizada
 
-Para validar a chave agora, revise e integre o PR de configuração na **develop** por merge commit. A execução **Validate Brevo API credential** será iniciada automaticamente pelo push do merge; confira o job **authentication** em Actions. A mensagem de aprovação confirma apenas a consulta autenticada. Se precisar corrigir o Secret, salve o novo valor no GitHub e use **Re-run jobs** nessa execução.
+A validação real saiu do GitHub Actions. O workflow `.github/workflows/brevo.yml` foi removido: executores hospedados têm origem de rede variável e autorizar IPs a cada execução não resolve a integração. Os testes simulados de diagnóstico continuam no CI obrigatório da API, sem chave real e sem chamadas à Brevo.
 
-Isso não exige promover o backend à main ou publicar ambientes. Mais adiante, seguindo feature → develop → release → main, o workflow também poderá ser acionado por **Actions → Validate Brevo API credential → Run workflow**, selecionando main. O GitHub exige o arquivo na branch padrão para disponibilizar workflow_dispatch. A credencial nunca é disponibilizada a código de PR; a chave fica somente no env da etapa administrativa de leitura.
+O Secret `BREVO_API_KEY` já cadastrado no GitHub permanece reservado à futura automação autorizada de implantação. Não é preciso removê-lo nem compartilhar seu valor. A validação administrativa abaixo não o extrai do GitHub: o responsável informa a chave diretamente no terminal de sua máquina.
 
-Não são necessários login ou senha SMTP ao escolher a API. A autenticação real só poderá ser conferida depois de o responsável cadastrar a chave; nenhum valor foi recebido ou utilizado durante a implementação.
+Use Node.js 24 e o código revisado deste repositório. No PowerShell, abra a pasta do backend e execute:
 
+```powershell
+.\scripts\check-brevo.ps1
+```
+
+A chave será solicitada com entrada oculta. O comando não a grava em arquivo, no histórico ou nos argumentos do processo. O wrapper a disponibiliza ao processo Node somente durante a consulta e restaura a variável anterior ao terminar, liberando também o buffer temporário. Não coloque a chave no comando, em screenshot ou no chat.
+
+Em outro sistema ou no futuro servidor, com `BREVO_API_KEY` já injetada no ambiente do processo por um mecanismo seguro, execute `node scripts/check-brevo.mjs`. O script recusa execução dentro do GitHub Actions. Ele consulta somente `GET https://api.brevo.com/v3/account`, não envia e-mail e descarta o corpo da resposta. Apenas `Autenticação aprovada (HTTP 200)` confirma a consulta; falhas retornam código 1.
+
+Antes da consulta, autorize na Brevo o **IP público de saída da máquina que executará o teste**. Não use o IP privado da rede nem o IP do seu navegador quando a execução ocorre em outra máquina. Confira a origem e os eventos/notificações em **Security → Authorized IPs**. Mantenha o bloqueio de IPs desconhecidos.
+
+Uma conexão residencial também pode mudar de IP; a autorização vale para a origem atual e precisará ser revisada se ela mudar. Para a integração operacional, a origem de saída do servidor deve ser conhecida e gerenciada. Cloudflare Tunnel publica o acesso de entrada ao backend e não fixa o IP das chamadas de saída à Brevo.
+
+Não autorize todas as faixas do GitHub nem desative a proteção para passar no teste. Os IPs temporários do GitHub cadastrados somente para essa validação podem ser retirados após conferir que nenhuma outra integração depende deles. A infraestrutura de CI continua hospedada; não foi criado runner local ou ambiente de produção.
+
+A consulta administrativa não altera as restrições da aplicação: desenvolvimento, CI e homologação continuam com captura SMTP/Mailpit. Autenticação e entrega real ainda estão pendentes no TB-EN-003, e injeção operacional pertence ao TB-EN-006.
+
+Referências de rede: [IPs dos executores do GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#ip-addresses) e [segurança por IP da Brevo](https://developers.brevo.com/docs/ip-security).
 
 ## Quando a validação falhar
 
-O workflow mostra somente o status HTTP e uma orientação fixa, ou uma categoria de erro de rede. Não exibe chave, cabeçalhos, corpo da resposta, dados da conta ou mensagens brutas de exceção. A resposta de `GET /v3/account` nunca é lida. Somente HTTP 200 aprova a consulta; nenhuma falha vira aprovação ou dispara repetição automática.
+O script mostra somente o status HTTP e uma orientação fixa, ou uma categoria de erro de rede. Não exibe chave, cabeçalhos, corpo da resposta, dados da conta ou mensagens brutas de exceção. A resposta de `GET /v3/account` nunca é lida. Somente HTTP 200 aprova a consulta; nenhuma falha vira aprovação ou dispara repetição automática.
 
 | Diagnóstico | Próxima ação |
 | --- | --- |
-| Secret ausente | Conferir o Secret de Actions `BREVO_API_KEY` neste repositório. |
+| Variável ausente no processo | Usar o comando com entrada oculta ou injetar `BREVO_API_KEY` no ambiente local; o Secret do GitHub não é carregado automaticamente. |
 | Formato inválido | Salvar somente o valor da chave, sem espaços, quebras de linha, aspas de comando ou cabeçalho. |
 | HTTP 401 | Conferir se é uma chave de **API** ativa, não SMTP, e verificar restrições de acesso na Brevo. O status sozinho não comprova a causa. |
 | HTTP 403 | Verificar permissões, estado da conta e segurança por IP na Brevo. |
@@ -35,11 +52,11 @@ O workflow mostra somente o status HTTP e uma orientação fixa, ou uma categori
 | HTTP 5xx | Repetir mais tarde; resposta de erro do serviço. |
 | DNS, conexão, TLS ou tempo limite | Verificar rede e disponibilidade antes de trocar uma credencial. |
 
-Para conferir a origem da chave, abra **Brevo → SMTP & API → API keys**. Se precisar substituí-la, salve o novo valor diretamente no Secret do GitHub e repita a execução com **Re-run jobs**. Não envie a chave no chat.
+Para conferir a origem da chave, abra **Brevo → SMTP & API → API keys**. Se precisar substituí-la, atualize o Secret do GitHub diretamente nas configurações e informe a nova chave na próxima execução local. Não envie a chave no chat.
 
 A Brevo pode bloquear uma chamada de um IP desconhecido mesmo com chave válida. Consulte **Security → Authorized IPs** e os eventos/notificações da conta. Preserve as restrições de segurança; não libere indiscriminadamente faixas de IP para passar no teste. A autorização precisa corresponder ao executor efetivamente usado, e uma nova execução pode usar outra origem de rede.
 
-Uma execução antiga mantém o código antigo ao ser repetida. Para obter o novo diagnóstico, primeiro integre o ajuste do workflow por merge commit na develop; essa alteração inicia uma execução nova. Depois, corrigir somente o Secret permite repetir essa nova execução.
+Execuções antigas do workflow mantêm o código antigo ao serem repetidas. Não repita esses runs para validar a chave; use o comando local acima.
 
 Referências de diagnóstico: [chave de API](https://developers.brevo.com/docs/api-key-authentication) e [segurança por IP](https://developers.brevo.com/docs/ip-security).
 
@@ -71,6 +88,6 @@ Em desenvolvimento, CI e homologação o backend exige SMTP para uma caixa local
 
 Após o ambiente real estar pronto, validar ativação e recuperação para um destinatário autorizado, conferir a mensagem na Brevo e na caixa de entrada/spam, uso único dos links, remetente efetivo, falhas e limite do plano. O Gmail informado foi verificado conforme o responsável; a verificação do endereço não autentica gmail.com como um domínio próprio. Uma mudança de remetente/domínio depende de decisão do responsável.
 
-TB-EN-003 permanece em andamento até a validação real e a injeção operacional. A autenticação isolada pelo GitHub não conclui a entrega.
+TB-EN-003 permanece em andamento até a validação real e a injeção operacional. A consulta autenticada isolada não conclui a entrega.
 
 Referências: [API transacional](https://developers.brevo.com/reference/send-transac-email), [primeira chamada e autenticação](https://developers.brevo.com/docs/getting-started), [Secrets do GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
