@@ -59,3 +59,8 @@ O [gate de schema e API](docs/ci-gates.md) aguarda as duas validações no mesmo
 ## Revisão de contratos e dados (TB-EN-001)
 
 O [protocolo de consistência](docs/consistency.md) registra a relação entre autorização, bloqueio do bolão, visibilidade dos dados confirmados, relógio após esperas e rollback. Os testes de regressão usam MariaDB real; a revisão cruzada das nove jornadas fica registrada no discovery. A preparação de homologação/produção permanece nos habilitadores operacionais.
+
+
+## E-mail de produção — TB-EN-003
+
+A [integração Brevo por API](docs/brevo-api.md) preserva a captura Mailpit nos testes e documenta o Secret BREVO_API_KEY nas Actions do GitHub, a validação manual de autenticação e a injeção ainda necessária no servidor.
