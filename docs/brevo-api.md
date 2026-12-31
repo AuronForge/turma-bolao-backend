@@ -12,13 +12,36 @@ No repositório **AuronForge/turma-bolao-backend**:
 
 Use a chave de API que acompanha o cabeçalho `api-key`; chaves SMTP são diferentes. O segredo não deve ser cadastrado como uma variável comum. Ele é lido como variável de ambiente apenas na etapa autorizada do workflow.
 
-O arquivo `.github/workflows/brevo.yml` tem permissão somente de leitura do repositório. A consulta administrativa executa após um merge na develop protegida que altere esse arquivo, sem gatilho de pull_request, checkout do código ou envio de e-mail. O acionamento manual permanece restrito à main, quando o workflow chegar à branch padrão. Ele faz somente `GET /v3/account`, descarta o conteúdo retornado e mostra sucesso/falha sem exibir chave ou dados da conta. Não envia mensagens nem testa entrega. Uma chave sem permissão de consultar a conta também pode reprovar essa verificação.
+O arquivo `.github/workflows/brevo.yml` tem permissão somente de leitura do repositório. A consulta administrativa executa após um merge na develop protegida que altere esse arquivo, sem gatilho de pull_request, checkout do código ou envio de e-mail. O acionamento manual permanece restrito à main, quando o workflow chegar à branch padrão. Ele faz somente `GET /v3/account`, descarta o conteúdo retornado e mostra sucesso/falha com status HTTP ou categoria de rede sem exibir chave ou dados da conta. Não envia mensagens nem testa entrega. Uma chave sem permissão de consultar a conta também pode reprovar essa verificação.
 
 Para validar a chave agora, revise e integre o PR de configuração na **develop** por merge commit. A execução **Validate Brevo API credential** será iniciada automaticamente pelo push do merge; confira o job **authentication** em Actions. A mensagem de aprovação confirma apenas a consulta autenticada. Se precisar corrigir o Secret, salve o novo valor no GitHub e use **Re-run jobs** nessa execução.
 
 Isso não exige promover o backend à main ou publicar ambientes. Mais adiante, seguindo feature → develop → release → main, o workflow também poderá ser acionado por **Actions → Validate Brevo API credential → Run workflow**, selecionando main. O GitHub exige o arquivo na branch padrão para disponibilizar workflow_dispatch. A credencial nunca é disponibilizada a código de PR; a chave fica somente no env da etapa administrativa de leitura.
 
 Não são necessários login ou senha SMTP ao escolher a API. A autenticação real só poderá ser conferida depois de o responsável cadastrar a chave; nenhum valor foi recebido ou utilizado durante a implementação.
+
+
+## Quando a validação falhar
+
+O workflow mostra somente o status HTTP e uma orientação fixa, ou uma categoria de erro de rede. Não exibe chave, cabeçalhos, corpo da resposta, dados da conta ou mensagens brutas de exceção. A resposta de `GET /v3/account` nunca é lida. Somente HTTP 200 aprova a consulta; nenhuma falha vira aprovação ou dispara repetição automática.
+
+| Diagnóstico | Próxima ação |
+| --- | --- |
+| Secret ausente | Conferir o Secret de Actions `BREVO_API_KEY` neste repositório. |
+| Formato inválido | Salvar somente o valor da chave, sem espaços, quebras de linha, aspas de comando ou cabeçalho. |
+| HTTP 401 | Conferir se é uma chave de **API** ativa, não SMTP, e verificar restrições de acesso na Brevo. O status sozinho não comprova a causa. |
+| HTTP 403 | Verificar permissões, estado da conta e segurança por IP na Brevo. |
+| HTTP 429 | Aguardar e repetir a execução; não indica necessariamente credencial inválida. |
+| HTTP 5xx | Repetir mais tarde; resposta de erro do serviço. |
+| DNS, conexão, TLS ou tempo limite | Verificar rede e disponibilidade antes de trocar uma credencial. |
+
+Para conferir a origem da chave, abra **Brevo → SMTP & API → API keys**. Se precisar substituí-la, salve o novo valor diretamente no Secret do GitHub e repita a execução com **Re-run jobs**. Não envie a chave no chat.
+
+A Brevo pode bloquear uma chamada de um IP desconhecido mesmo com chave válida. Consulte **Security → Authorized IPs** e os eventos/notificações da conta. Preserve as restrições de segurança; não libere indiscriminadamente faixas de IP para passar no teste. A autorização precisa corresponder ao executor efetivamente usado, e uma nova execução pode usar outra origem de rede.
+
+Uma execução antiga mantém o código antigo ao ser repetida. Para obter o novo diagnóstico, primeiro integre o ajuste do workflow por merge commit na develop; essa alteração inicia uma execução nova. Depois, corrigir somente o Secret permite repetir essa nova execução.
+
+Referências de diagnóstico: [chave de API](https://developers.brevo.com/docs/api-key-authentication) e [segurança por IP](https://developers.brevo.com/docs/ip-security).
 
 ## Configuração do backend no servidor
 
